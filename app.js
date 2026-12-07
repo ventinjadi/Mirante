@@ -667,6 +667,21 @@ function estanteWeekCard(a, span = 's6') {
     + weekBars(a, vals.map(v => v || null), v => v + ' pág.', '#c9921a') + (books ? `<div class="books">${books}</div>` : empty('Nenhuma leitura registrada nesta semana.'));
   return card('estante', body, { span, title: T });
 }
+function pautaWeekCard(a, span = 's12') {
+  const P = D.pauta, T = 'Pauta · postagens da semana'; if (!P) return card('pauta', errOf('pauta') || empty('Carregando…'), { span, title: T });
+  const b = addDays(a, 6), posts = (P.posts || []).filter(p => p.status === 'publicado' && p.date >= a && p.date <= b).sort((x, y) => x.date.localeCompare(y.date) || String(x.created || '').localeCompare(String(y.created || '')));
+  const chCount = {}; posts.forEach(p => (p.channels || []).forEach(c => chCount[c] = (chCount[c] || 0) + 1));
+  const items = posts.map(p => {
+    const media = (D.pautaMedia || []).filter(m => m.post_id === p.id).sort((x, y) => String(x.created_at).localeCompare(String(y.created_at))), m = media[0];
+    const thumb = m?.thumb && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(m.thumb) ? m.thumb : '';
+    const title = p.title || (p.text ? p.text.split('\n')[0].slice(0, 80) : '') || 'Post';
+    const shot = m ? (m.drive_id && /^[A-Za-z0-9_-]+$/.test(m.drive_id) ? `<img data-drive="${esc(m.drive_id)}" alt=""${thumb ? ` src="${thumb}"` : ''}>` : `<img src="${thumb}" alt="">`) : `<span class="ptxt">${esc((p.text || title).slice(0, 120))}</span>`;
+    return `<a class="pw-post" href="${esc(APPS.pauta.url)}" target="_blank" rel="noopener"><span class="pw-ph">${shot}${media.length > 1 ? `<i>${media.length}</i>` : ''}</span><b>${esc(title)}</b><small>${esc(brDay(p.date))}</small><span class="pw-ch">${(p.channels || []).map(c => { const C = PAUTA_CH[c] || [c, '#7d3a2a']; return `<em style="background:${C[1]}">${esc(C[0])}</em>`; }).join('')}</span></a>`;
+  }).join('');
+  if (items) setTimeout(hydratePhotos, 0);
+  const head = `<div class="mhead"><b>${posts.length}</b> post(s) publicado(s) ${Object.entries(chCount).map(([c, n]) => { const C = PAUTA_CH[c] || [c, '#7d3a2a']; return `<span class="tag" style="background:${C[1]}22;color:${C[1]}">${esc(C[0])} · ${n}</span>`; }).join('')}</div>`;
+  return card('pauta', posts.length ? head + `<div class="pw-grid">${items}</div>` : empty('Nenhuma postagem publicada nesta semana.'), { span, title: T });
+}
 function fichCard(d, span = 's4') {
   if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span });
   const F = fich(), G = F.goals(d);
@@ -1011,7 +1026,8 @@ function viewSemana() {
   ${safe(bolsoWeekCard, a)}${safe(vitrolaCard, a)}${safe(etiquetaCard)}
   ${safe(postalCard, a, b)}${safe(ensaioCard, a, b, 's4')}${safe(pulsoCard, a, 's4')}
   ${safe(pautaCard, r, 's4')}${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}
-  ${safe(pixelWeekCard, a)}${safe(estanteWeekCard, a)}</div>`;
+  ${safe(pixelWeekCard, a)}${safe(estanteWeekCard, a)}
+  ${safe(pautaWeekCard, a)}</div>`;
 }
 
 /* ---------- MÊS e períodos longos ---------- */
