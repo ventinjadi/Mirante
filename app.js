@@ -384,23 +384,28 @@ function ringDia(d) {
   return `<section class="card s4 ringcard"><a class="hd" href="${APPS.degrau.url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;margin-bottom:12px;text-decoration:none"><h2 style="flex:1">Progresso do dia</h2><span class="go" style="font-size:12px;color:var(--sage)">Degrau ↗</span></a>${ring(p, ok + ' de ' + sched.length + ' hábitos', esc(msg))}</section>`;
 }
 function tilesDia(d) {
-  const R = ritmoDay(d), G = gotaDay(d), P = pausaDay(d), B = pulsoBalance(d), S = estante(), F = fich();
+  const R = ritmoDay(d), G = gotaDay(d), P = pausaDay(d), n = nutrition(d);
   const sleepGoal = (D.degrau?.habits || []).find(h => h.source === 'pausa-sono' && !h.archived)?.target || 330;
-  const pg = sum(S.plans.filter(p => p.date === d).map(p => p.pages)), pdn = sum(S.plans.filter(p => p.date === d).map(p => Math.min(p.pages, S.actual(p.bookId, d)))), pall = sum(S.logs.filter(l => l.date === d).map(l => l.pages));
-  const studied = F.minutes(null, d, d), wk = F.goals(d).find(g => g.per === 'week');
-  const def = B.provisional;
+  const planned = sum(menuItems(d).filter(i => i.plan && i.status !== 'skip').map(i => kcalOf(i.plan) || 0));
+  const half = (k, color, v, l, r) => `<a class="tile half t-${color}" href="${esc(APPS[k].url)}" target="_blank" rel="noopener"><span class="ic"><img src="${esc(APPS[k].icon)}" alt=""></span><span><span class="v">${v}</span><span class="l">${l}</span></span>${r ? `<span class="hr">${r}</span>` : ''}</a>`;
   return `<section class="card s8"><h2 style="margin-bottom:12px">Seu dia em números</h2><div class="tiles">
   ${sleepTile(P, sleepGoal)}
-  ${tile('ritmo', 'green', R.steps == null ? '—' : fmt(R.steps), 'passos', null, R.active != null ? fmt(R.active) + ' kcal ativas' : '', R.acts.length ? R.acts.length + ' atividade(s)' : '')}
+  ${tile('ritmo', 'green', R.steps == null ? '—' : fmt(R.steps), 'passos', null, R.acts.length ? R.acts.length + ' atividade(s)' : 'sem atividades', R.minutes ? fmt(R.minutes) + ' min' : '')}
   ${tile('gota', 'blue', fmt(G.ml / 1000, 2) + ' L', 'de água', G.goal ? pct(G.ml, G.goal) : null, G.goal ? 'meta ' + fmt(G.goal / 1000, 1) + ' L' : 'sem meta', G.goal ? Math.round(pct(G.ml, G.goal)) + '%' : '', d <= today() ? `<button class="add" data-act="water" data-ml="250"${waterBusy ? ' disabled' : ''}>+250 ml</button>` : '')}
-  ${tile('pulso', 'peach', def == null ? '—' : fmt(Math.abs(def)) + ' <small style="font-size:13px">kcal</small>', def != null && def < 0 ? 'superávit estimado' : 'déficit calórico', null, B.intake != null ? 'comeu ' + fmt(B.intake) : 'sem refeições', B.closed ? 'fechado' : 'parcial')}
-  ${tile('estante', 'butter', pall + ' <small style="font-size:13px">pág.</small>', 'de leitura', pg ? pct(pdn, pg) : null, pg ? 'meta ' + pg + ' pág.' : 'sem meta hoje', pg ? Math.round(pct(pdn, pg)) + '%' : '')}
-  ${tile('fichario', 'rose', hm(studied), 'de estudo', wk ? wk.p * 100 : null, wk ? esc(wk.t.name) : 'sem meta semanal', wk ? hm(wk.m) + ' / ' + hm(wk.g) : '')}
+  <div class="stack">${half('menu', 'peach', (n?.kcal == null ? '—' : fmt(n.kcal)) + ' <small>kcal</small>', 'consumidas' + (planned ? '<br>de ' + fmt(planned) + ' planejadas' : ''))}${half('ritmo', 'mint', (R.active == null ? '—' : fmt(R.active)) + ' <small>kcal</small>', 'gastas<br>calorias ativas')}</div>
   </div></section>`;
+}
+function leituraTile(d) {
+  const S = estante(), pg = sum(S.plans.filter(p => p.date === d).map(p => p.pages)), pdn = sum(S.plans.filter(p => p.date === d).map(p => Math.min(p.pages, S.actual(p.bookId, d)))), pall = sum(S.logs.filter(l => l.date === d).map(l => l.pages));
+  return `<div class="s3 solo">${tile('estante', 'butter', pall + ' <small style="font-size:13px">pág.</small>', 'lidas hoje', pg ? pct(pdn, pg) : null, pg ? 'meta ' + pg + ' pág.' : 'sem meta hoje', pg ? Math.round(pct(pdn, pg)) + '%' : '')}</div>`;
+}
+function estudoTile(d) {
+  const F = fich(), studied = F.minutes(null, d, d), wk = F.goals(d).find(g => g.per === 'week');
+  return `<div class="s3 solo">${tile('fichario', 'rose', hm(studied), 'de estudo hoje', wk ? wk.p * 100 : null, wk ? esc(wk.t.name) : 'sem meta semanal', wk ? hm(wk.m) + ' / ' + hm(wk.g) : '')}</div>`;
 }
 function quickDia() {
   const q = [['mare', 'Como estou', 't-lilac'], ['menu', 'Registrar refeição', 't-peach'], ['gota', 'Beber água', 't-blue'], ['sequencia', 'Minha rotina', 't-green'], ['fichario', 'Estudar', 't-rose'], ['estante', 'Ler', 't-butter']];
-  return `<section class="card s4"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
+  return `<section class="card s6"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
 }
 const PERIOD = { morning: 'Manhã', afternoon: 'Tarde', night: 'Noite', daily: 'Dia' };
 function mareCard(d, span = 's4') {
@@ -424,17 +429,17 @@ function menuCard(d, span = 's4') {
   const byMeal = meals.map(m => { const xs = it.filter(i => i.meal === m), done = xs.filter(i => ['done', 'extra'].includes(i.status)).length, pend = xs.filter(i => i.status === 'pending').length; return `<div class="li"><span class="dot" style="background:${pend ? '#d77a4a' : '#4f8a5f'}"></span><span class="t"><b>${esc(m)}</b><small>${xs.map(i => esc((i.actual || i.plan)?.name || '')).filter(Boolean).slice(0, 4).join(', ')}</small></span><span class="r">${pend ? pend + ' pendente(s)' : done + ' ✓'}</span></div>`; }).join('');
   return card('menu', `<div class="kv"><div><small>Consumido</small><b>${fmt(n?.kcal)} kcal</b></div><div><small>Planejado</small><b>${fmt(planned)} kcal</b></div><div><small>Proteína</small><b>${fmt(n?.protein)} g</b></div></div><div class="list" style="margin-top:10px">${byMeal}</div>`, { span });
 }
-function degrauCard(d) {
-  const H = degrau(d); if (!H) return card('degrau', errOf('degrau') || empty('Carregando…'));
-  if (!H.length) return card('degrau', empty('Nenhum hábito ativo.'));
-  return card('degrau', `<div class="list">${H.map(x => { const h = x.h, p = x.weekly ? pct(x.weekDone, x.times) : pct(x.v, x.goal); return `<div class="li"><span style="font-size:20px">${esc(h.emoji || '•')}</span><span class="t"><b>${esc(h.name)}</b>${bar(p, h.color)}<small>${x.weekly ? x.weekDone + ' de ' + x.times + ' na semana' + (x.ok ? ' · feito hoje' : '') : degrauVal(h, x.v) + ' de ' + degrauVal(h, x.goal)}</small></span><span class="r">${(x.weekly ? x.weekDone >= x.times : x.ok) ? '✓' : ''}</span></div>`; }).join('')}</div>`);
+function degrauCard(d, span = 's4') {
+  const H = degrau(d); if (!H) return card('degrau', errOf('degrau') || empty('Carregando…'), { span });
+  if (!H.length) return card('degrau', empty('Nenhum hábito ativo.'), { span });
+  return card('degrau', `<div class="list">${H.map(x => { const h = x.h, p = x.weekly ? pct(x.weekDone, x.times) : pct(x.v, x.goal); return `<div class="li"><span style="font-size:20px">${esc(h.emoji || '•')}</span><span class="t"><b>${esc(h.name)}</b>${bar(p, h.color)}<small>${x.weekly ? x.weekDone + ' de ' + x.times + ' na semana' + (x.ok ? ' · feito hoje' : '') : degrauVal(h, x.v) + ' de ' + degrauVal(h, x.goal)}</small></span><span class="r">${(x.weekly ? x.weekDone >= x.times : x.ok) ? '✓' : ''}</span></div>`; }).join('')}</div>`, { span });
 }
-function ritmoCard(d) {
-  if (!D.ritmo) return card('ritmo', errOf('ritmo') || empty('Carregando…'));
+function ritmoCard(d, span = 's4') {
+  if (!D.ritmo) return card('ritmo', errOf('ritmo') || empty('Carregando…'), { span });
   const R = ritmoDay(d), plan = D.ritmo.plan?.[pd(d).getDay()];
   const acts = R.acts.map(a => `<div class="li"><span class="dot"></span><span class="t"><b>${esc(a.type === 'Outros' && a.googleName ? a.googleName : a.type)} · ${fmt(a.minutes)} min</b><small>${esc([a.km > 0 ? fmt(a.km, 2) + ' km' : '', a.kcal != null ? fmt(a.kcal) + ' kcal' : '', a.source].filter(Boolean).join(' · '))}</small></span></div>`).join('');
   const hv = R.hevy.map(h => `<div class="li"><span class="dot" style="background:#b0566a"></span><span class="t"><b>${esc(h.title || 'Treino')} · Hevy</b><small>${(h.exercises || []).length} exercício(s)</small></span></div>`).join('');
-  return card('ritmo', `<div class="kv"><div><small>Passos</small><b>${fmt(R.steps)}</b></div><div><small>Calorias ativas</small><b>${fmt(R.active)}</b></div><div><small>Minutos</small><b>${fmt(R.minutes)}</b></div></div>${plan ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Plano do dia: ${esc(plan)}</p>` : ''}<div class="list" style="margin-top:8px">${acts + hv || empty('Nenhuma atividade registrada.')}</div>`);
+  return card('ritmo', `<div class="kv"><div><small>Passos</small><b>${fmt(R.steps)}</b></div><div><small>Calorias ativas</small><b>${fmt(R.active)}</b></div><div><small>Minutos</small><b>${fmt(R.minutes)}</b></div></div>${plan ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Plano do dia: ${esc(plan)}</p>` : ''}<div class="list" style="margin-top:8px">${acts + hv || empty('Nenhuma atividade registrada.')}</div>`, { span });
 }
 function acervoCard(d, span = 's4') {
   const S = D.acervo; if (!S) return card('acervo', errOf('acervo') || empty('Carregando…'), { span });
@@ -461,22 +466,24 @@ function camarimCard(d) {
   if (!looks.length) { const next = D.camarim.filter(r => r.kind === 'looks' && r.data?.date > d).sort((a, b) => a.data.date.localeCompare(b.data.date))[0]; return card('camarim', empty('Nenhum look marcado para hoje.') + (next ? `<p class="muted" style="font-size:13px">Próximo look: ${esc(next.data.name)} em ${br(next.data.date)}</p>` : ''), { title: 'Look do dia' }); }
   return card('camarim', looks.map(l => `<div class="li" style="border:0"><span style="font-size:22px">👗</span><span class="t"><b>${esc(l.name)}</b><small>${esc([l.occasion, l.category].filter(Boolean).join(' · '))}</small>${(l.pieces || []).length ? `<div style="margin-top:6px">${l.pieces.map(p => `<span class="tag">${esc(pieces[p] || 'peça')}</span>`).join('')}</div>` : ''}</span>${l.rating ? `<span class="r">${esc(l.rating)}/10</span>` : ''}</div>`).join(''), { title: 'Look do dia' });
 }
-function estanteCard(d) {
-  if (!D.lume) return card('estante', errOf('lume') || empty('Carregando…'));
+function estanteCard(d, span = 's4') {
+  if (!D.lume) return card('estante', errOf('lume') || empty('Carregando…'), { span });
   const S = estante(), plans = S.plans.filter(p => p.date === d);
   const reading = [...new Map(Object.values(S.books).filter(b => b.status === 'Lendo').map(b => [b._id, b])).values()];
   const pl = plans.length ? `<div class="list">${plans.map(p => { const b = S.books[p.bookId], dn = S.actual(p.bookId, d); return `<div class="li"><span class="dot" style="background:#b48a2c"></span><span class="t"><b>${esc(b.title)}</b>${bar(pct(dn, p.pages), '#b48a2c')}<small>${dn} de ${p.pages} páginas hoje</small></span></div>`; }).join('')}</div>` : empty('Sem meta de leitura para hoje.');
   const rd = reading.length ? `<h3 style="font-size:13px;margin:12px 0 4px;color:var(--muted)">LENDO</h3><div class="list">${reading.slice(0, 4).map(b => { const t = S.total(b._id); return `<div class="li"><span class="t"><b>${esc(b.title)}</b><small>${esc(b.author || '')}${b.pages ? ' · pág. ' + t + ' de ' + b.pages : ''}</small>${b.pages ? bar(pct(t, b.pages), '#b48a2c') : ''}</span></div>`; }).join('')}</div>` : '';
-  return card('estante', pl + rd, { title: 'Estante · metas' });
+  return card('estante', pl + rd, { title: 'Estante · metas', span });
 }
 function viewDia() {
   const d = ref;
   return `<div class="grid">${safe(heroDia, d)}${safe(pinCard, d, true)}${safe(tilesDia, d)}${safe(ringDia, d)}
-  ${quickDia()}${agendaCard(d, d)}${safe(camarimCard, d)}
-  ${safe(mareCard, d, 's6')}${safe(menuCard, d, 's6')}
-  ${safe(degrauCard, d)}${safe(ritmoCard, d)}${safe(estanteCard, d)}
-  ${safe(fichCard, d, 's6')}${safe(acervoCard, d, 's6')}</div>`;
+  ${safe(leituraTile, d)}${safe(estudoTile, d)}${quickDia()}
+  ${agendaCard(d, d)}${safe(camarimCard, d)}${safe(mareCard, d)}
+  ${safe(menuCard, d, 's6')}${safe(degrauCard, d, 's6')}
+  ${safe(ritmoCard, d, 's6')}${safe(fichCard, d, 's6')}
+  ${safe(estanteCard, d, 's6')}${safe(acervoCard, d, 's6')}</div>`;
 }
+
 
 
 

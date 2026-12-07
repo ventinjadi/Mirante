@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="6">
+<meta name="mirante-version" content="7">
 <meta name="theme-color" content="#eef1ea">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -104,6 +104,8 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
 .tile{border-radius:16px;padding:14px 15px;text-decoration:none;display:flex;flex-direction:column;gap:2px;min-height:128px}
 .tile.has-act{position:relative}.tile .cover-link{position:absolute;inset:0;border-radius:16px}.tile .add{position:relative;z-index:1;margin-top:8px;align-self:flex-start;background:#fff;border:0;border-radius:99px;padding:6px 12px;font-weight:650;font-size:13px;color:var(--blueI)}.tile .add:disabled{opacity:.5}
+.stack{display:flex;flex-direction:column;gap:10px;min-height:128px}.tile.half{flex:1;min-height:0;flex-direction:row;align-items:center;gap:10px;padding:10px 12px}.tile.half .ic{margin:0;flex:none;width:30px;height:30px}.tile.half .ic img{width:20px;height:20px}.tile.half .v{font-size:18px;display:block;line-height:1.15;white-space:nowrap}.tile.half .v small{font-size:12px;font-weight:600}.tile.half .l{font-size:11.5px;display:block;line-height:1.3}.tile.half .hr{margin-left:auto;font-size:11.5px;color:#6a746d;align-self:flex-end;white-space:nowrap}.t-mint{background:var(--mint)}
+.solo{display:flex}.solo .tile{flex:1;min-height:150px}
 .tile .ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#fff9;margin-bottom:8px}
 .tile .ic img{width:24px;height:24px;border-radius:7px}
 .tile .v{font-size:21px;font-weight:650;letter-spacing:-.3px}
@@ -117,7 +119,7 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .t-butter{background:var(--butter)}.t-butter .bar i{background:var(--butterI)}
 .t-rose{background:var(--rose)}.t-rose .bar i{background:var(--roseI)}
 /* quick */
-.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .quick a{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;text-decoration:none;font-weight:600;font-size:14px}
 .quick a img{width:28px;height:28px;border-radius:8px}
 /* agenda */
@@ -163,6 +165,7 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
  h1{font-size:25px}
  .grid{gap:12px}
  .s5,.s4,.s3,.s6{grid-column:span 12}
+ .s3.solo{grid-column:span 6}
  .hero{min-height:0;padding:20px}
  .hero .quote{font-size:21px}
  .hero svg.deco{width:150px}
@@ -209,6 +212,6 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
  <nav class="mtabs" id="mtabs"></nav>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
