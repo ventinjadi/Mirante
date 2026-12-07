@@ -679,8 +679,10 @@ function pautaWeekCard(a, span = 's12') {
     return `<a class="pw-post" href="${esc(APPS.pauta.url)}" target="_blank" rel="noopener"><span class="pw-ph">${shot}${media.length > 1 ? `<i>${media.length}</i>` : ''}</span><b>${esc(title)}</b><small>${esc(brDay(p.date))}</small><span class="pw-ch">${(p.channels || []).map(c => { const C = PAUTA_CH[c] || [c, '#7d3a2a']; return `<em style="background:${C[1]}">${esc(C[0])}</em>`; }).join('')}</span></a>`;
   }).join('');
   if (items) setTimeout(hydratePhotos, 0);
-  const head = `<div class="mhead"><b>${posts.length}</b> post(s) publicado(s) ${Object.entries(chCount).map(([c, n]) => { const C = PAUTA_CH[c] || [c, '#7d3a2a']; return `<span class="tag" style="background:${C[1]}22;color:${C[1]}">${esc(C[0])} · ${n}</span>`; }).join('')}</div>`;
-  return card('pauta', posts.length ? head + `<div class="pw-grid">${items}</div>` : empty('Nenhuma postagem publicada nesta semana.'), { span, title: T });
+  const st = pautaStatus(a) || [];
+  const goals = st.length ? `<div class="pg-goals">${st.map(x => { const C = PAUTA_CH[x.c] || [PAUTA[x.c] || x.c, '#7d3a2a'], ok = x.done >= x.g.target; return `<div class="pg-g${ok ? ' ok' : ''}" title="${esc(C[0])}: ${x.done} de ${x.g.target} ${x.g.period === 'week' ? 'na semana' : 'no mês'}${x.plan ? ' · ' + x.plan + ' na fila' : ''}"><span><b style="color:${C[1]}">${esc(C[0])}</b> ${x.done}/${x.g.target}<small>${x.g.period === 'week' ? 'sem.' : 'mês'}</small>${ok ? ' ✓' : ''}</span><i><u style="width:${Math.min(100, pct(x.done, x.g.target))}%;background:${C[1]}"></u></i></div>`; }).join('')}</div>` : '';
+  const head = `<div class="mhead"><b>${posts.length}</b> post(s) publicado(s) nesta semana</div>${goals}`;
+  return card('pauta', head + (posts.length ? `<div class="pw-grid">${items}</div>` : empty('Nenhuma postagem publicada nesta semana.')), { span, title: T });
 }
 function fichCard(d, span = 's4') {
   if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span });
@@ -1048,7 +1050,7 @@ function viewSemana() {
   ${safe(pixelWeekCard, a)}${safe(estanteWeekCard, a)}
   ${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}${safe(postalCard, a, b)}
   ${safe(pautaWeekCard, a, 's6')}${safe(camarimWeekCard, a, 's6')}
-  ${safe(pautaCard, r, 's4')}${safe(ensaioCard, a, b, 's4')}${safe(pulsoCard, a, 's4')}</div>`;
+  ${safe(ensaioCard, a, b, 's6')}${safe(pulsoCard, a, 's6')}</div>`;
 }
 
 /* ---------- MÊS e períodos longos ---------- */
