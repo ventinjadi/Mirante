@@ -1,0 +1,725 @@
+'use strict';
+/* Mirante · painel que reúne os apps da Jadi. Só lê os dados dos outros apps (mesma conta Supabase, RLS por usuário). */
+const SB = 'https://xnqhbicvmjzqxzqnatqp.supabase.co', KEY = 'sb_publishable_mVvI7bFqNltSEXdX_qjPGw_zyK8v6Q4', GH = 'https://ventinjadi.github.io/';
+const sb = window.MIRANTE_MOCK || supabase.createClient(SB, KEY, { auth: { storageKey: 'mirante-auth-v1', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => v == null || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null;
+const fmt = (v, d = 0) => v == null ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: d });
+const money = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const sum = a => a.reduce((t, x) => t + (Number(x) || 0), 0);
+const pct = (n, t) => t ? Math.max(0, Math.min(100, n / t * 100)) : 0;
+const safeUrl = v => { try { const u = new URL(v); return ['https:', 'http:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
+
+/* ---------- datas (fuso local) ---------- */
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+const dayStart = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today = () => ymd(new Date());
+const addDays = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const monday = s => addDays(s, -((pd(s).getDay() + 6) % 7));
+const monthEnd = m => { const [y, k] = m.split('-').map(Number); return m + '-' + pad(new Date(y, k, 0).getDate()); };
+const addMonths = (s, n) => { const [y, m] = s.split('-').map(Number); const d = new Date(y, m - 1 + n, 1, 12); return ymd(d); };
+const diffDays = (a, b) => Math.round((pd(a) - pd(b)) / 864e5);
+const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const br = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '—';
+const brDay = s => SEM[pd(s).getDay()] + ', ' + br(s);
+const longDay = s => { const d = pd(s); return ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'][d.getDay()] + ', ' + d.getDate() + ' de ' + MES[d.getMonth()]; };
+const hm = min => min == null ? '—' : Math.floor(min / 60) + 'h' + pad(Math.round(min % 60));
+const timeOf = iso => { const d = new Date(iso); return isNaN(d) ? '' : pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const seeded = (s, n) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return n ? (h >>> 0) % n : 0; };
+
+/* ---------- períodos ---------- */
+const VIEWS = [
+  ['dia', 'Diária', 'M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
+  ['semana', 'Semanal', 'M4 6h16M4 10h16M8 14h3M8 18h3M13 14h3M4 4v16h16V4'],
+  ['mes', 'Mensal', 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4'],
+  ['trimestre', 'Trimestral', 'M4 19V9M10 19V5M16 19v-7M22 19H2'],
+  ['semestre', 'Semestral', 'M12 3a9 9 0 1 0 9 9h-9z'],
+  ['ano', 'Anual', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18']
+];
+function rangeOf(v, ref) {
+  const y = +ref.slice(0, 4), m = +ref.slice(5, 7);
+  if (v === 'dia') return [ref, ref];
+  if (v === 'semana') { const a = monday(ref); return [a, addDays(a, 6)]; }
+  if (v === 'mes') { const k = ref.slice(0, 7); return [k + '-01', monthEnd(k)]; }
+  if (v === 'trimestre') { const q = Math.floor((m - 1) / 3); return [y + '-' + pad(q * 3 + 1) + '-01', monthEnd(y + '-' + pad(q * 3 + 3))]; }
+  if (v === 'semestre') { const s = m <= 6 ? 0 : 6; return [y + '-' + pad(s + 1) + '-01', monthEnd(y + '-' + pad(s + 6))]; }
+  return [y + '-01-01', y + '-12-31'];
+}
+function shiftRef(v, ref, n) {
+  if (v === 'dia') return addDays(ref, n);
+  if (v === 'semana') return addDays(ref, 7 * n);
+  return addMonths(ref, n * ({ mes: 1, trimestre: 3, semestre: 6, ano: 12 }[v]));
+}
+function rangeLabel(v, ref) {
+  const [a, b] = rangeOf(v, ref), y = ref.slice(0, 4), m = +ref.slice(5, 7);
+  if (v === 'dia') return brDay(ref);
+  if (v === 'semana') return br(a) + ' – ' + br(b);
+  if (v === 'mes') return MES[m - 1] + ' de ' + y;
+  if (v === 'trimestre') return (Math.floor((m - 1) / 3) + 1) + 'º trimestre de ' + y;
+  if (v === 'semestre') return (m <= 6 ? 1 : 2) + 'º semestre de ' + y;
+  return y;
+}
+const piaoKey = (v, ref) => { const y = ref.slice(0, 4), m = +ref.slice(5, 7); return v === 'mes' ? ref.slice(0, 7) : v === 'trimestre' ? y + '-T' + (Math.floor((m - 1) / 3) + 1) : v === 'semestre' ? y + '-S' + (m <= 6 ? 1 : 2) : y; };
+/* data de referência dentro do período: hoje, se o período está em curso */
+const refIn = (a, b) => { const t = today(); return t < a ? a : t > b ? b : t; };
+
+/* ---------- apps ---------- */
+const app = (n, repo, icon, extra = {}) => ({ n, url: GH + repo + '/', icon: GH + repo + '/' + icon, ...extra });
+const APPS = {
+  agenda: { n: 'Google Agenda', url: 'https://calendar.google.com/', icon: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#e7ebe1"/><rect x="10" y="12" width="28" height="26" rx="5" fill="#fff" stroke="#4f6b58" stroke-width="3"/><path d="M10 19h28M17 9v6M31 9v6" stroke="#4f6b58" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="29" r="4" fill="#e9b872"/></svg>') },
+  mare: app('Maré', 'Mare', 'icon.svg'), pausa: app('Pausa', 'Pausa', 'icon-192-v4.png'), menu: app('Menu', 'Menu', 'icon.svg'),
+  gota: app('Gota', 'Gota', 'icon.svg'), estante: app('Estante', 'Estante', 'icon.svg'), pulso: app('Pulso', 'Pulso', 'icon.svg'),
+  acervo: app('Acervo', 'Acervo', 'icon.svg'), ritmo: app('Ritmo', 'Ritmo', 'icon-192.png'), degrau: app('Degrau', 'degrau', 'icon.svg'),
+  astral: app('Astral', 'Astral', 'icon-192.png'), fichario: app('Fichário', 'Fichario', 'icon.svg'), camarim: app('Camarim', 'camarim', 'icon.svg'),
+  podio: app('Pódio', 'Podio', 'icon.svg?v=uniforme29'), vitrola: app('Vitrola', 'vitrola', 'icon-uniforme-192.png?v=margem30'),
+  etiqueta: app('Etiqueta', 'Etiqueta-', 'icon.svg?v=5'), postal: app('Postal', 'Postal', 'icon-192.png'), grifo: app('Grifo', 'Grifo', 'icon.svg'),
+  prosa: app('Prosa', 'Prosa', 'icon.svg'), diva: app('Divã', 'Diva', 'icon.svg'), ensaio: app('Ensaio', 'Ensaio', 'icon.svg'),
+  pauta: app('Pauta', 'Pauta', 'icon.svg'), sequencia: app('Sequência', 'Sequencia', 'icon.svg'), pendulo: app('Pêndulo', 'Ciclos', 'icon.svg?v=pendulo2'),
+  pipoca: app('Pipoca', 'Pipoca', 'icon.svg'), maratona: app('Maratona', 'Maratona', 'icon.svg'), garimpo: app('Garimpo', 'Garimpo', 'icon.svg?v=diamante5'),
+  cultivo: app('Cultivo', 'Cultivo', 'icons/icon-192.png'), piao: app('Pião', 'Piao', 'icon.svg'), bolso: app('Bolso', 'Bolso', 'icon.svg'),
+  ritual: app('Ritual', 'Ritual', 'icon.svg'), cuidado: app('Cuidado', 'cuidado', 'icon.svg'), ninho: app('Ninho', 'Ninho', 'icon.svg')
+};
+
+/* ---------- estado ---------- */
+let user = null, view = 'dia', ref = today(), D = {}, E = {}, loadedAt = null, loading = false;
+const CAL = { state: 'unknown', err: '', cache: {} };
+const status = t => { $('status').textContent = t; };
+
+/* ---------- leitura dos dados ---------- */
+async function all(table, cols, f) {
+  const out = [];
+  for (let i = 0; ; i += 1000) {
+    let q = sb.from(table).select(cols).range(i, i + 999);
+    if (f) q = f(q);
+    const { data, error } = await q; if (error) throw Error(error.message);
+    out.push(...data); if (data.length < 1000) return out;
+  }
+}
+async function one(table, col) {
+  const { data, error } = await sb.from(table).select(col).eq('user_id', user.id).maybeSingle();
+  if (error) throw Error(error.message);
+  return data?.[col] ?? null;
+}
+const LOAD = {
+  piao: () => one('piao_state', 'data'), fichario: () => one('fichario_state', 'data'), ritmo: () => one('ritmo_state', 'payload'),
+  bolso: () => one('bolso_state', 'data'), menu: () => one('menu_state', 'data'), etiqueta: () => one('etiqueta_state', 'data'),
+  postal: () => one('postal_state', 'payload'), pauta: () => one('pauta_state', 'data'), acervo: () => one('acervo_state', 'data'),
+  degrau: () => one('degrau_state', 'data'), cultivo: () => one('cultivo_data', 'data'), podio: () => one('podio_state', 'data'),
+  astral: () => one('astral_state', 'data'),
+  gota: () => all('gota_items', 'kind,payload'),
+  pausa: () => all('pausa_entries', 'payload'),
+  lume: () => all('lume_items', 'id,kind,payload', q => q.in('kind', ['book', 'plan', 'reading'])),
+  prosa: () => all('prosa_items', 'id,payload'), diva: () => all('diva_items', 'id,payload'),
+  ensaio: () => all('ensaio_items', 'id,payload'), grifo: () => all('grifo_items', 'id,payload'),
+  pipoca: () => all('pipoca_items', 'id,payload'),
+  maratona: () => all('maratona_items', 'id,k:payload->>kind,t:payload->>title,o:payload->>original,st:payload->>status,done:payload->>completedAt,w:payload->watched,goal:payload->goal,del:payload->deleted'),
+  garimpo: () => all('garimpo_items', 's:payload->>savedAt,c:payload->>category'),
+  camarim: () => all('camarim_entries', 'id,kind,data', q => q.in('kind', ['looks', 'acervo'])),
+  pulso: () => all('pulso_records', 'id,kind,data'),
+  ciclos: () => all('ciclos_diario', 'dia,registro'),
+  emo: () => all('emotion_entries', 'date,period,family,group_name,specific,energy,stress', q => q.gte('date', addDays(today(), -60))),
+  well: () => all('daily_wellbeing', 'date,details', q => q.gte('date', addDays(today(), -60))),
+  discos: () => all('discos_albums', 'id,title,artist,release_year,cover_url,itunes_cover_url,listening_url,spotify_url,youtube_url,status', q => q.eq('status', 'quero_ouvir')),
+  curadoria: async () => { const r = await fetch(GH + 'Podio/curadoria.json', { cache: 'no-cache' }); if (!r.ok) throw Error('Pódio indisponível'); return r.json(); }
+};
+const cacheKey = () => 'mirante-cache-v1:' + user.id;
+function readCache() { try { const c = JSON.parse(localStorage.getItem(cacheKey()) || 'null'); if (c && c.D) { D = c.D; loadedAt = c.t; } } catch { } }
+function writeCache() { try { localStorage.setItem(cacheKey(), JSON.stringify({ t: loadedAt, D })); } catch { } }
+async function loadAll() {
+  if (loading || !user) return; loading = true; status('Atualizando…');
+  await Promise.all(Object.keys(LOAD).map(async k => { try { D[k] = await LOAD[k](); delete E[k]; } catch (e) { E[k] = e.message || 'erro'; } }));
+  loading = false; loadedAt = Date.now(); writeCache(); render();
+  const n = Object.keys(E).length;
+  status('Atualizado às ' + timeOf(new Date(loadedAt).toISOString()) + (n ? ' · ' + n + ' app(s) com erro' : ''));
+}
+
+/* ---------- Google Agenda ---------- */
+async function calFn(action, extra = {}) {
+  const { data } = await sb.auth.getSession(); const t = data?.session?.access_token;
+  const r = await fetch(SB + '/functions/v1/mirante-google', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...extra }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = Error(j.error || 'Falha ao ler a agenda'); e.code = j.code; throw e; }
+  return j;
+}
+async function loadCal(a, b, force) {
+  const k = a + '|' + b, c = CAL.cache[k];
+  if (!force && c && (c.loading || Date.now() - c.t < 5 * 60000)) return;
+  CAL.cache[k] = { ...(c || {}), loading: true };
+  try {
+    const j = await calFn('events', { from: dayStart(a).toISOString(), to: dayStart(addDays(b, 1)).toISOString() });
+    CAL.cache[k] = { t: Date.now(), list: j.events || [], warn: j.warnings || [] }; CAL.state = 'ok'; CAL.err = '';
+  } catch (e) {
+    CAL.cache[k] = { t: Date.now(), list: c?.list || null, failed: true };
+    CAL.state = e.code === 'connect' ? 'disconnected' : e.code === 'reconnect' ? 'reconnect' : 'error'; CAL.err = e.message;
+  }
+  render();
+}
+async function connectCal() {
+  try { const j = await calFn('connect'); location.href = j.url; } catch (e) { alert(e.message); }
+}
+
+/* ---------- componentes ---------- */
+const go = (k, href) => href || APPS[k].url;
+function card(k, body, o = {}) {
+  const A = APPS[k];
+  return `<section class="card ${o.span || 's4'}"><a class="hd" href="${esc(go(k, o.href))}" target="_blank" rel="noopener"><img src="${esc(A.icon)}" alt="" loading="lazy"><h2>${esc(o.title || A.n)}</h2><span class="go">Abrir ↗</span></a>${body}</section>`;
+}
+const empty = t => `<div class="empty">${esc(t)}</div>`;
+const errOf = (...ks) => { const k = ks.find(x => E[x] && D[x] == null); return k ? `<div class="err">Não consegui ler o ${esc(APPS[k]?.n || k)}: ${esc(E[k])}</div>` : ''; };
+const bar = (p, color) => `<div class="bar"><i style="width:${Math.round(p)}%${color ? ';background:' + color : ''}"></i></div>`;
+function safe(fn, ...args) { try { return fn(...args); } catch (e) { console.error(e); return `<section class="card s4"><div class="err">Não consegui montar este resumo (${esc(e.message)}).</div></section>`; } }
+function ring(p, label, text) {
+  const r = 52, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, p || 0));
+  return `<div class="ringwrap"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#e4ebe1" stroke-width="12"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="#5f8268" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v / 100)}"/></svg><b>${p == null ? '—' : Math.round(v) + '%'}</b></div><div><b>${esc(label)}</b><p>${text}</p></div></div>`;
+}
+function tile(k, color, value, label, p, left = '', right = '') {
+  return `<a class="tile t-${color}" href="${esc(APPS[k].url)}" target="_blank" rel="noopener"><span class="ic"><img src="${esc(APPS[k].icon)}" alt=""></span><span class="v">${value}</span><span class="l">${esc(label)}</span>${p == null ? '' : bar(p)}<span class="row"><span>${left}</span><span>${right}</span></span></a>`;
+}
+const deco = `<svg class="deco" viewBox="0 0 240 140" aria-hidden="true"><circle cx="170" cy="40" r="24" fill="#f3d59f"/><path d="M0 120c40-40 80-52 130-36 34 11 70 2 110-26v82H0z" fill="#c3d6be"/><path d="M0 140c60-28 120-34 180-16 22 7 42 6 60 0v16z" fill="#9fbb9c"/></svg>`;
+
+/* ===================== cálculos por app ===================== */
+const rowsP = (rows, k) => (rows || []).filter(r => (!k || r.kind === k) && r.payload && !r.payload.deleted).map(r => ({ ...r.payload, _id: r.id }));
+
+/* Ritmo */
+function ritmoDay(d) {
+  const R = D.ritmo || {}, day = R.daily?.[d] || {};
+  const acts = (R.activities || []).filter(x => x && !x.deleted && x.date === d);
+  const hevy = (R.hevyHistory || []).filter(x => x && !x.deleted && x.date === d);
+  return { steps: num(day.steps), active: num(day.active), acts, hevy, minutes: sum(acts.map(x => x.minutes)) };
+}
+/* Gota */
+function gotaDay(d) {
+  const rows = D.gota || [];
+  const ml = sum(rowsP(rows, 'entry').filter(e => e.date === d).map(e => e.ml));
+  const goal = rowsP(rows, 'goal').filter(g => g.date <= d).sort((a, b) => b.date.localeCompare(a.date))[0]?.ml || 0;
+  return { ml, goal };
+}
+/* Pausa */
+function sleepMin(e) { let m = Math.round((new Date(e.end) - new Date(e.start)) / 60000); if (e.awake !== '' && e.awake != null && isFinite(Number(e.awake))) m -= Number(e.awake); return m; }
+function pausaDay(d) {
+  const all = (D.pausa || []).map(r => r.payload).filter(e => e && !e.deleted && e.start && e.end && String(e.end).slice(0, 10) === d && (e.type || 'sleep') === 'sleep');
+  const night = all.filter(e => !e.nap), naps = all.filter(e => e.nap);
+  const min = sum(night.map(sleepMin)), last = night.sort((a, b) => b.end.localeCompare(a.end))[0];
+  return { min: night.length ? min : null, last, naps: naps.length, napMin: sum(naps.map(sleepMin)) };
+}
+/* Menu */
+function menuItems(d) { return (D.menu?.items || []).filter(x => x.day === d); }
+const kcalOf = f => f && Number(f.qty) > 0 && Number(f.base) > 0 && num(f.n?.kcal) !== null ? Number(f.n.kcal) * Number(f.qty) / Number(f.base) : null;
+function nutrition(d) {
+  if (!D.menu) return null;
+  const items = menuItems(d), actual = items.filter(x => ['done', 'extra'].includes(x.status) && x.actual), out = { pending: items.filter(x => x.status === 'pending').length, count: actual.length };
+  for (const k of ['kcal', 'protein', 'carbs', 'fat']) { let t = 0, known = 0, miss = 0; for (const i of actual) { const f = i.actual; if (!(Number(f.qty) > 0 && Number(f.base) > 0) || num(f.n?.[k]) === null) { miss++; continue; } t += Number(f.n[k]) * Number(f.qty) / Number(f.base); known++; } out[k] = known ? t : null; out[k + 'Missing'] = miss; }
+  return out;
+}
+/* Pulso: mesmo cálculo do balanço do Pulso */
+const pulsoKind = k => (D.pulso || []).filter(r => r.kind === k && r.data && !r.data.deleted);
+function pulsoBalance(d) {
+  const b = pulsoKind('body').map(r => r.data).filter(x => (x.date || '') <= d).sort((x, y) => (y.date || '').localeCompare(x.date || ''))[0];
+  const n = nutrition(d), R = D.ritmo;
+  const a = R ? (() => { const daily = R.daily?.[d] || {}, acts = (R.activities || []).filter(x => x.date === d), known = acts.filter(x => num(x.kcal) !== null); return { active: num(daily.active), workout: known.length ? sum(known.map(x => x.kcal)) : null }; })() : null;
+  const c = pulsoKind('day').find(x => x.data.date === d)?.data || {};
+  const tmb = num(b?.tmb), intake = num(n?.kcal);
+  let active = c.mode === 'manual' ? num(c.active) : a?.active ?? null;
+  if (active === null && a?.workout != null && num(c.other) !== null) active = a.workout + Number(c.other);
+  const extra = num(c.thermic), thermal = extra ?? (intake !== null ? Math.round(intake * .1) : null);
+  const spend = tmb !== null && active !== null && thermal !== null ? tmb + active + thermal : null;
+  const provisional = spend !== null && intake !== null ? spend - intake : null;
+  const closed = !!(c.foodComplete && c.activityComplete && n?.count && n.kcalMissing === 0 && provisional !== null && d <= today());
+  return { tmb, intake, active, spend, provisional, closed };
+}
+/* Estante */
+function estante() {
+  const rows = D.lume || [], books = {};
+  rowsP(rows, 'book').forEach(b => { books[b._id] = b; if (b.id) books[b.id] = b; });
+  const plans = rowsP(rows, 'plan').filter(p => books[p.bookId]), logs = rowsP(rows, 'reading').filter(p => books[p.bookId]);
+  const actual = (id, d) => sum(logs.filter(l => l.bookId === id && l.date === d).map(l => l.pages));
+  const total = id => Number(books[id]?.startPage || 0) + sum(logs.filter(l => l.bookId === id).map(l => l.pages));
+  return { books, plans, logs, actual, total };
+}
+/* Fichário */
+function fich() {
+  const F = D.fichario || {}, topics = F.topics || [], sessions = F.sessions || [];
+  const desc = id => { const set = new Set([id]); let grew = true; while (grew) { grew = false; topics.forEach(t => { if (t.parent && set.has(t.parent) && !set.has(t.id)) { set.add(t.id); grew = true; } }); } return set; };
+  const minutes = (ids, a, b) => sum(sessions.filter(s => s.date >= a && s.date <= b && (!ids || ids.has(s.topic))).map(s => s.min));
+  const perRange = (per, r) => per === 'week' ? [monday(r), addDays(monday(r), 6)] : per === 'month' ? [r.slice(0, 7) + '-01', monthEnd(r.slice(0, 7))] : [r.slice(0, 4) + '-01-01', r.slice(0, 4) + '-12-31'];
+  const goals = r => topics.filter(t => !t.archived && t.goal > 0).map(t => { const per = t.goalPer || 'week', [a, b] = perRange(per, r), g = t.goal * 60, m = minutes(desc(t.id), a, b); return { t, per, g, m, p: g ? Math.min(1, m / g) : 0 }; });
+  return { F, topics, sessions, minutes, goals, name: id => topics.find(t => t.id === id)?.name || '' };
+}
+const PER = { week: 'semana', month: 'mês', year: 'ano' };
+/* Degrau (mesma lógica dos hábitos automáticos) */
+function degrauExt() {
+  const ext = { 'ritmo-musculacao': {}, 'gota-agua': {}, 'pausa-sono': {} };
+  const R = D.ritmo || {};
+  for (const w of [...(R.hevyHistory || []), ...(R.activities || [])]) { if (!w || w.deleted || !/muscula/i.test(String(w.type || ''))) continue; const d = /^\d{4}-\d{2}-\d{2}$/.test(w.date || '') ? w.date : (w.start ? ymd(new Date(w.start)) : null); if (d) ext['ritmo-musculacao'][d] = 1; }
+  for (const e of rowsP(D.gota, 'entry')) { if (e.ml > 0 && e.date) ext['gota-agua'][e.date] = (ext['gota-agua'][e.date] || 0) + Math.round(Number(e.ml)); }
+  for (const { payload: e } of D.pausa || []) { if (!e || e.deleted || e.type !== 'sleep' || e.nap || !e.start || !e.end) continue; const m = sleepMin(e), d = String(e.end).slice(0, 10); if (m > 0 && m < 1440) ext['pausa-sono'][d] = (ext['pausa-sono'][d] || 0) + m; }
+  return ext;
+}
+function degrau(d) {
+  const S = D.degrau; if (!S) return null;
+  const ext = degrauExt();
+  const planOf = h => (h.plan && h.plan.length ? h.plan : [{ from: h.start, target: h.target, times: h.times }]).slice().sort((a, b) => a.from.localeCompare(b.from));
+  const at = (h, x) => { const p = planOf(h); let cur = p[0]; for (const y of p) if (y.from <= x) cur = y; return cur; };
+  const val = (h, x) => h.source ? (ext[h.source]?.[x] || 0) : (S.log?.[x]?.[h.id] || 0);
+  const goalOf = (h, x) => h.kind === 'check' ? 1 : at(h, x).target;
+  const done = (h, x) => val(h, x) >= goalOf(h, x);
+  const dow = pd(d).getDay(), w0 = monday(d);
+  return (S.habits || []).filter(h => !h.archived && h.start <= d).map(h => {
+    const weekDone = Array.from({ length: 7 }, (_, i) => addDays(w0, i)).filter(x => x <= d && done(h, x)).length;
+    const sched = h.freq === 'daily' || (h.freq === 'days' && (h.days || []).includes(dow));
+    return { h, v: val(h, d), goal: goalOf(h, d), ok: done(h, d), sched, weekly: h.freq === 'weekly', times: at(h, w0).times, weekDone };
+  });
+}
+const degrauVal = (h, v) => h.unit === 'ml' ? fmt(v / 1000, 1) + ' L' : h.unit === 'min' ? hm(v) : fmt(v) + (h.unit ? ' ' + h.unit : '');
+/* Pião (mesmo cálculo do Pião) */
+const pRange = p => { const y = +p.slice(0, 4); let m0 = 0, m1 = 12; const k = +p.slice(-1); if (/^\d{4}-\d{2}$/.test(p)) { m0 = +p.slice(5) - 1; m1 = m0 + 1; } else if (p.includes('-S')) { m0 = (k - 1) * 6; m1 = m0 + 6; } else if (p.includes('-T')) { m0 = (k - 1) * 3; m1 = m0 + 3; } return [ymd(new Date(y, m0, 1)), ymd(new Date(y, m1, 1))]; };
+const addMonthK = (m, n) => { const [y, mm] = m.split('-').map(Number), d = new Date(y, mm - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
+function piaoMeasure(l, period) {
+  const src = { ritmo: D.ritmo, fichario: D.fichario, bolso: D.bolso }[l.src]; if (!src) return null;
+  const [a, b] = pRange(period);
+  if (l.src === 'ritmo') return new Set((src.activities || []).filter(x => typeof x?.date === 'string' && x.date >= a && x.date < b && (!l.type || x.type === l.type)).map(x => x.date)).size;
+  if (l.src === 'fichario') { const F = fich(), ts = l.topic ? (() => { const s = new Set([l.topic]); let g = true; while (g) { g = false; F.topics.forEach(t => { if (t.parent && s.has(t.parent) && !s.has(t.id)) { s.add(t.id); g = true; } }); } return s; })() : null; return (src.sessions || []).filter(x => typeof x?.date === 'string' && x.date >= a && x.date < b && (!ts || ts.has(x.topic))).reduce((n, x) => n + (+x.min || 0), 0) / 60; }
+  if (l.src === 'bolso') {
+    const tx = (src.tx || []).filter(t => t && typeof t.date === 'string'), t0 = today();
+    if ((l.metric || 'boxes') === 'boxes') { const own = new Set((src.boxes || []).filter(x => x.owner !== 'third').map(x => x.id)); return tx.filter(t => t.date >= a && t.date < b && t.date <= t0 && (l.box ? t.box === l.box : own.has(t.box))).reduce((n, t) => n + (t.kind === 'deposit' ? t.amount : t.kind === 'withdraw' ? -t.amount : 0), 0) / 100; }
+    const cards = Object.fromEntries((src.cards || []).map(c => [c.id, c])), first = t => { const c = cards[t.card]; return t.firstMonth || addMonthK(t.date.slice(0, 7), c ? (+t.date.slice(8) > +c.close ? 1 : 0) + (+c.due <= +c.close ? 1 : 0) : 0); };
+    const m0 = a.slice(0, 7), m1 = b.slice(0, 7), cur = t0.slice(0, 7); let tot = 0; const inM = m => m >= m0 && m < m1 && m <= cur;
+    tx.forEach(t => { if (t.kind === 'income' && inM(t.date.slice(0, 7))) tot += t.amount; else if (t.kind === 'expense') { if (t.method !== 'credit') { if (inM(t.date.slice(0, 7))) tot -= t.amount; } else { const n = +t.installments || 1, q = Math.floor(t.amount / n), r = t.amount % n, f = first(t); for (let i = 0; i < n; i++) if (inM(addMonthK(f, i))) tot -= q + (i < r ? 1 : 0); } } });
+    return tot / 100;
+  }
+  return null;
+}
+const piaoFmt = (l, v) => l.src === 'bolso' ? money(v) : l.src === 'fichario' ? fmt(v, 1) + ' h' : Math.round(v) + ' dia' + (Math.round(v) === 1 ? '' : 's');
+function piaoGoals(period) {
+  const P = D.piao; if (!P) return null;
+  const area = id => (P.areas || []).find(a => a.id === id);
+  return (P.goals || []).filter(g => g.period === period).map(g => {
+    let v = null, p = null, exp = null;
+    if (g.link) { v = piaoMeasure(g.link, period); p = v == null ? null : pct(v, g.link.target); const [a, b] = pRange(period), t = today(); if (t >= a && t < b) exp = pct(g.link.target * (diffDays(t, a) + 1) / diffDays(b, a), g.link.target); }
+    else p = Math.max(0, Math.min(100, Number(g.progress) || 0));
+    if (g.status === 'concluida' || g.status === 'concluída') p = 100;
+    return { g, area: area(g.area), v, p, exp };
+  });
+}
+
+/* ===================== cartões ===================== */
+function agendaCard(a, b, o = {}) {
+  const k = a + '|' + b, c = CAL.cache[k];
+  if (CAL.state !== 'disconnected' && !c) loadCal(a, b);
+  let body;
+  if (CAL.state === 'disconnected') body = `<p class="muted" style="margin-top:0">Conecte sua conta para ver os compromissos aqui.</p><button class="primary" data-act="cal-connect">Conectar Google Agenda</button>`;
+  else if (CAL.state === 'reconnect') body = `<div class="err">${esc(CAL.err)}</div><button class="primary" data-act="cal-connect" style="margin-top:8px">Reconectar</button>`;
+  else if (!c || (c.loading && !c.list)) body = empty('Carregando a agenda…');
+  else if (!c.list) body = `<div class="err">${esc(CAL.err || 'Não consegui ler a agenda.')}</div><button data-act="cal-retry" style="margin-top:8px">Tentar de novo</button>`;
+  else {
+    const now = Date.now(), byDay = {};
+    c.list.forEach(e => { let d = e.allDay ? e.start : ymd(new Date(e.start)); if (d < a) d = a; (byDay[d] ||= []).push(e); });
+    const days = Object.keys(byDay).sort(), max = o.max || 40; let shown = 0, html = '';
+    for (const d of days) {
+      if (shown >= max) break;
+      if (a !== b) html += `<div class="agday">${d === today() ? 'Hoje · ' : ''}${esc(brDay(d))}</div>`;
+      for (const e of byDay[d]) {
+        if (shown++ >= max) break;
+        const past = !e.allDay && new Date(e.end) < now, href = safeUrl(e.link) || APPS.agenda.url;
+        html += `<a class="ev${past ? ' past' : ''}" href="${esc(href)}" target="_blank" rel="noopener"><span class="h">${e.allDay ? 'Dia todo' : timeOf(e.start)}</span><span class="c" style="background:${/^#[0-9a-f]{3,8}$/i.test(e.color) ? e.color : 'var(--sage)'}"></span><span class="t"><b>${esc(e.title)}</b><small>${esc([e.allDay ? '' : timeOf(e.start) + '–' + timeOf(e.end), e.where, e.cal].filter(Boolean).join(' · '))}</small></span></a>`;
+      }
+    }
+    const total = c.list.length;
+    body = (html || empty(a === b ? 'Nenhum compromisso neste dia.' : 'Nenhum compromisso neste período.')) + (total > max ? `<p class="muted" style="font-size:13px">+ ${total - max} compromisso(s) no período.</p>` : '') + (c.warn?.length ? `<p class="err">${esc(c.warn.join('; '))}</p>` : '');
+  }
+  return card('agenda', `<div class="list">${body}</div>`, { span: o.span || 's4', title: o.title || 'Agenda' });
+}
+
+/* ---------- DIA ---------- */
+let astralLib = null;
+function loadAstral() {
+  if (astralLib) return astralLib;
+  const add = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(Error('Astral indisponível')); document.head.append(s); });
+  astralLib = add(GH + 'Astral/astronomy.min.js?v=9').then(() => add(GH + 'Astral/astro.js?v=9')).then(() => { render(); return true; }).catch(e => { astralLib = Promise.resolve(false); E.astralLib = e.message; render(); });
+  return astralLib;
+}
+let astralCache = { k: '', v: null };
+function astralDay(d) {
+  const C = window.AstralCalc, p = D.astral?.profile;
+  if (!p) return null;
+  if (!C) { loadAstral(); return null; }
+  const k = d + JSON.stringify(p);
+  if (astralCache.k === k) return astralCache.v;
+  const [y, m, dd] = d.split('-').map(Number), date = new Date(y, m - 1, dd, 12);
+  const nat = C.natal(p), sj = C.saju(p), mi = C.moonInfo(date), da = C.dayAreas(nat, sj, d, date);
+  astralCache = { k, v: { mi, sign: C.SIGNS[mi.sign]?.n, ...da } };
+  return astralCache.v;
+}
+function heroDia(d) {
+  const A = astralDay(d);
+  if (!A) return `<section class="card hero s8"><div class="eyebrow">${esc(longDay(d))}</div><div class="quote">Um dia de cada vez, com calma e intenção.</div><div class="meta">${D.astral?.profile ? 'Carregando o céu do dia…' : 'Cadastre seu mapa no Astral para ver o texto do dia aqui.'}</div><a class="btn" href="${APPS.astral.url}" target="_blank" rel="noopener">Abrir o Astral ↗</a>${deco}</section>`;
+  const tone = lv => lv === 0 ? 'ok' : lv === 2 ? 'warn' : '';
+  return `<section class="card hero s8"><div class="eyebrow">Astral · ${esc(A.mi.icon || '')} ${esc(A.mi.name)} em ${esc(A.sign || '')} · ${Math.round(A.mi.ill * 100)}% iluminada</div><div class="quote sm">${esc(A.summary)}</div><div class="chips">${A.areas.map(a => `<span class="tag ${tone(a.lv)}" title="${esc(a.text)}">${esc(a.i)} ${esc(a.n)}: ${esc(a.label)}</span>`).join('')}</div><a class="btn" href="${APPS.astral.url}" target="_blank" rel="noopener">Ver o dia no Astral ↗</a>${deco}</section>`;
+}
+function ringDia(d) {
+  const H = degrau(d);
+  if (!H) return `<section class="card s4 ringcard"><h2 style="margin-bottom:12px">Progresso do dia</h2>${errOf('degrau') || empty('Sem hábitos no Degrau.')}</section>`;
+  const sched = H.filter(x => x.sched), ok = sched.filter(x => x.ok).length, p = sched.length ? pct(ok, sched.length) : null;
+  const msg = p == null ? 'Nenhum hábito diário para hoje.' : p >= 100 ? 'Todos os hábitos de hoje feitos. 🎉' : p >= 50 ? 'Você está no caminho. Continue!' : 'Ainda dá tempo de avançar hoje.';
+  return `<section class="card s4 ringcard"><a class="hd" href="${APPS.degrau.url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;margin-bottom:12px;text-decoration:none"><h2 style="flex:1">Progresso do dia</h2><span class="go" style="font-size:12px;color:var(--sage)">Degrau ↗</span></a>${ring(p, ok + ' de ' + sched.length + ' hábitos', esc(msg))}</section>`;
+}
+function tilesDia(d) {
+  const R = ritmoDay(d), G = gotaDay(d), P = pausaDay(d), B = pulsoBalance(d), S = estante(), F = fich();
+  const sleepGoal = (D.degrau?.habits || []).find(h => h.source === 'pausa-sono' && !h.archived)?.target || 330;
+  const pg = sum(S.plans.filter(p => p.date === d).map(p => p.pages)), pdn = sum(S.plans.filter(p => p.date === d).map(p => Math.min(p.pages, S.actual(p.bookId, d)))), pall = sum(S.logs.filter(l => l.date === d).map(l => l.pages));
+  const studied = F.minutes(null, d, d), wk = F.goals(d).find(g => g.per === 'week');
+  const def = B.provisional;
+  return `<section class="card s8"><h2 style="margin-bottom:12px">Seu dia em números</h2><div class="tiles">
+  ${tile('ritmo', 'green', R.steps == null ? '—' : fmt(R.steps), 'passos', null, R.active != null ? fmt(R.active) + ' kcal ativas' : '', R.acts.length ? R.acts.length + ' atividade(s)' : '')}
+  ${tile('gota', 'blue', fmt(G.ml / 1000, 2) + ' L', 'de água', G.goal ? pct(G.ml, G.goal) : null, G.goal ? 'meta ' + fmt(G.goal / 1000, 1) + ' L' : 'sem meta', G.goal ? Math.round(pct(G.ml, G.goal)) + '%' : '')}
+  ${tile('pausa', 'lilac', P.min == null ? '—' : hm(P.min), 'de sono', P.min == null ? null : pct(P.min, sleepGoal), P.last ? esc(P.last.start.slice(11, 16) + '–' + P.last.end.slice(11, 16)) : 'sem registro', P.last?.quality ? esc(P.last.quality) : '')}
+  ${tile('pulso', 'peach', def == null ? '—' : fmt(Math.abs(def)) + ' <small style="font-size:13px">kcal</small>', def != null && def < 0 ? 'superávit estimado' : 'déficit calórico', null, B.intake != null ? 'comeu ' + fmt(B.intake) : 'sem refeições', B.closed ? 'fechado' : 'parcial')}
+  ${tile('estante', 'butter', pall + ' <small style="font-size:13px">pág.</small>', 'de leitura', pg ? pct(pdn, pg) : null, pg ? 'meta ' + pg + ' pág.' : 'sem meta hoje', pg ? Math.round(pct(pdn, pg)) + '%' : '')}
+  ${tile('fichario', 'rose', hm(studied), 'de estudo', wk ? wk.p * 100 : null, wk ? esc(wk.t.name) : 'sem meta semanal', wk ? hm(wk.m) + ' / ' + hm(wk.g) : '')}
+  </div></section>`;
+}
+function quickDia() {
+  const q = [['mare', 'Como estou', 't-lilac'], ['menu', 'Registrar refeição', 't-peach'], ['gota', 'Beber água', 't-blue'], ['sequencia', 'Minha rotina', 't-green'], ['fichario', 'Estudar', 't-rose'], ['estante', 'Ler', 't-butter']];
+  return `<section class="card s4"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
+}
+const PERIOD = { morning: 'Manhã', afternoon: 'Tarde', night: 'Noite', daily: 'Dia' };
+function mareCard(d) {
+  if (D.emo == null && D.well == null) return card('mare', errOf('emo', 'well') || empty('Carregando…'));
+  const es = (D.emo || []).filter(e => e.date === d), w = (D.well || []).find(x => x.date === d)?.details;
+  let h = '';
+  if (es.length) {
+    const en = es.map(e => num(e.energy)).filter(v => v != null), st = es.map(e => num(e.stress)).filter(v => v != null);
+    h += `<div class="list">${es.sort((a, b) => Object.keys(PERIOD).indexOf(a.period) - Object.keys(PERIOD).indexOf(b.period)).map(e => `<div class="li"><span class="dot" style="background:#8463c4"></span><span class="t"><b>${esc(e.specific || e.group_name || e.family || 'Emoção')}</b><small>${esc([PERIOD[e.period] || e.period, e.family].filter(Boolean).join(' · '))}</small></span></div>`).join('')}</div>`;
+    if (en.length || st.length) h += `<div class="kv">${en.length ? `<div><small>Energia média</small><b>${fmt(sum(en) / en.length, 1)}</b></div>` : ''}${st.length ? `<div><small>Estresse médio</small><b>${fmt(sum(st) / st.length, 1)}</b></div>` : ''}</div>`;
+  } else h += empty('Nenhuma emoção registrada hoje.');
+  if (w) { const t = []; if (w.anxiety?.occurred === true) t.push('<span class="tag warn">Ansiedade registrada</span>'); if (w.anxiety?.occurred === false) t.push('<span class="tag ok">Sem ansiedade</span>'); const c = (w.conflict?.events || []).length; if (c) t.push(`<span class="tag bad">${c} conflito(s)</span>`); else if (w.conflict?.occurred === false) t.push('<span class="tag ok">Sem conflitos</span>'); if (t.length) h += `<div style="margin-top:10px">${t.join('')}</div>`; }
+  return card('mare', h);
+}
+function menuCard(d) {
+  if (!D.menu) return card('menu', errOf('menu') || empty('Carregando…'));
+  const it = menuItems(d), n = nutrition(d);
+  if (!it.length) return card('menu', empty('Nada planejado ou registrado para hoje.'));
+  const planned = sum(it.filter(i => i.plan && i.status !== 'skip').map(i => kcalOf(i.plan) || 0));
+  const meals = [...new Set(it.map(i => i.meal))];
+  const byMeal = meals.map(m => { const xs = it.filter(i => i.meal === m), done = xs.filter(i => ['done', 'extra'].includes(i.status)).length, pend = xs.filter(i => i.status === 'pending').length; return `<div class="li"><span class="dot" style="background:${pend ? '#d77a4a' : '#4f8a5f'}"></span><span class="t"><b>${esc(m)}</b><small>${xs.map(i => esc((i.actual || i.plan)?.name || '')).filter(Boolean).slice(0, 4).join(', ')}</small></span><span class="r">${pend ? pend + ' pendente(s)' : done + ' ✓'}</span></div>`; }).join('');
+  return card('menu', `<div class="kv"><div><small>Consumido</small><b>${fmt(n?.kcal)} kcal</b></div><div><small>Planejado</small><b>${fmt(planned)} kcal</b></div><div><small>Proteína</small><b>${fmt(n?.protein)} g</b></div></div><div class="list" style="margin-top:10px">${byMeal}</div>`);
+}
+function degrauCard(d) {
+  const H = degrau(d); if (!H) return card('degrau', errOf('degrau') || empty('Carregando…'));
+  if (!H.length) return card('degrau', empty('Nenhum hábito ativo.'));
+  return card('degrau', `<div class="list">${H.map(x => { const h = x.h, p = x.weekly ? pct(x.weekDone, x.times) : pct(x.v, x.goal); return `<div class="li"><span style="font-size:20px">${esc(h.emoji || '•')}</span><span class="t"><b>${esc(h.name)}</b>${bar(p, h.color)}<small>${x.weekly ? x.weekDone + ' de ' + x.times + ' na semana' + (x.ok ? ' · feito hoje' : '') : degrauVal(h, x.v) + ' de ' + degrauVal(h, x.goal)}</small></span><span class="r">${(x.weekly ? x.weekDone >= x.times : x.ok) ? '✓' : ''}</span></div>`; }).join('')}</div>`);
+}
+function ritmoCard(d) {
+  if (!D.ritmo) return card('ritmo', errOf('ritmo') || empty('Carregando…'));
+  const R = ritmoDay(d), plan = D.ritmo.plan?.[pd(d).getDay()];
+  const acts = R.acts.map(a => `<div class="li"><span class="dot"></span><span class="t"><b>${esc(a.type === 'Outros' && a.googleName ? a.googleName : a.type)} · ${fmt(a.minutes)} min</b><small>${esc([a.km > 0 ? fmt(a.km, 2) + ' km' : '', a.kcal != null ? fmt(a.kcal) + ' kcal' : '', a.source].filter(Boolean).join(' · '))}</small></span></div>`).join('');
+  const hv = R.hevy.map(h => `<div class="li"><span class="dot" style="background:#b0566a"></span><span class="t"><b>${esc(h.title || 'Treino')} · Hevy</b><small>${(h.exercises || []).length} exercício(s)</small></span></div>`).join('');
+  return card('ritmo', `<div class="kv"><div><small>Passos</small><b>${fmt(R.steps)}</b></div><div><small>Calorias ativas</small><b>${fmt(R.active)}</b></div><div><small>Minutos</small><b>${fmt(R.minutes)}</b></div></div>${plan ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Plano do dia: ${esc(plan)}</p>` : ''}<div class="list" style="margin-top:8px">${acts + hv || empty('Nenhuma atividade registrada.')}</div>`);
+}
+function acervoCard(d) {
+  const S = D.acervo; if (!S) return card('acervo', errOf('acervo') || empty('Carregando…'));
+  const day = S.daily?.[d], w0 = monday(d);
+  const old = k => S.backlog?.start && k >= S.backlog.start ? Number(S.backlog.days?.[k] || 0) : Number(S.entries?.[k] || 0);
+  const keys = [...new Set([...Object.keys(S.entries || {}), ...Object.keys(S.backlog?.days || {})])];
+  const wk = sum(keys.filter(k => k >= w0 && k <= addDays(w0, 6)).map(old));
+  const ready = S.backlog?.phase === 'ready', tot = ready ? S.backlog.total : S.baseline, tr = ready ? S.backlog.treated : sum(keys.filter(k => k.startsWith(String(S.year))).map(old));
+  return card('acervo', `${day ? `<div class="kv"><div><small>Recebidos hoje</small><b>${fmt(day.received)}</b></div><div><small>Tratados</small><b>${fmt(day.treated)}</b></div><div><small>Pendentes</small><b>${fmt(Math.max(0, day.received - day.treated))}</b></div></div>` : empty('Sem triagem registrada hoje.')}
+  <div style="margin-top:12px"><small>E-mails antigos nesta semana</small>${bar(pct(wk, S.goal))}<small>${fmt(wk)} de ${fmt(S.goal)} da meta semanal</small></div>
+  <div style="margin-top:10px"><small>Acervo antigo</small>${bar(pct(tr, tot))}<small>${fmt(tr)} de ${fmt(tot)} e-mails tratados</small></div>`);
+}
+function fichCard(d, span = 's4') {
+  if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span });
+  const F = fich(), G = F.goals(d);
+  const tasks = (F.F.tasks || []).filter(t => !t.done && (t.day === d || (t.due && t.due <= addDays(d, 7)) || t.week === monday(d))).slice(0, 5);
+  const goals = G.length ? `<div class="list">${G.map(g => `<div class="li"><span class="dot" style="background:${esc(g.t.color || '#4f6b58')}"></span><span class="t"><b>${esc(g.t.name)}</b>${bar(g.p * 100, g.t.color)}<small>${hm(g.m)} de ${hm(g.g)} ${g.per === 'week' ? 'na semana' : 'no ' + PER[g.per]}</small></span><span class="r">${Math.round(g.p * 100)}%</span></div>`).join('')}</div>` : empty('Nenhuma meta de horas definida nos temas.');
+  return card('fichario', `<div class="kv"><div><small>Hoje</small><b>${hm(F.minutes(null, d, d))}</b></div><div><small>Na semana</small><b>${hm(F.minutes(null, monday(d), addDays(monday(d), 6)))}</b></div></div><h3 style="font-size:13px;margin:14px 0 4px;color:var(--muted)">METAS</h3>${goals}${tasks.length ? `<h3 style="font-size:13px;margin:12px 0 4px;color:var(--muted)">TAREFAS</h3><div class="list">${tasks.map(t => `<div class="li"><span class="dot" style="background:#d77a4a"></span><span class="t"><b>${esc(t.title)}</b><small>${esc(F.name(t.topic))}</small></span><span class="r">${t.due ? 'até ' + br(t.due) : t.day ? br(t.day) : ''}</span></div>`).join('')}</div>` : ''}`, { span, title: 'Fichário · metas' });
+}
+function camarimCard(d) {
+  if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'));
+  const pieces = Object.fromEntries(D.camarim.filter(r => r.kind === 'acervo').map(r => [r.id, r.data?.name]));
+  const looks = D.camarim.filter(r => r.kind === 'looks' && r.data?.date === d).map(r => r.data);
+  if (!looks.length) { const next = D.camarim.filter(r => r.kind === 'looks' && r.data?.date > d).sort((a, b) => a.data.date.localeCompare(b.data.date))[0]; return card('camarim', empty('Nenhum look marcado para hoje.') + (next ? `<p class="muted" style="font-size:13px">Próximo look: ${esc(next.data.name)} em ${br(next.data.date)}</p>` : ''), { title: 'Look do dia' }); }
+  return card('camarim', looks.map(l => `<div class="li" style="border:0"><span style="font-size:22px">👗</span><span class="t"><b>${esc(l.name)}</b><small>${esc([l.occasion, l.category].filter(Boolean).join(' · '))}</small>${(l.pieces || []).length ? `<div style="margin-top:6px">${l.pieces.map(p => `<span class="tag">${esc(pieces[p] || 'peça')}</span>`).join('')}</div>` : ''}</span>${l.rating ? `<span class="r">${esc(l.rating)}/10</span>` : ''}</div>`).join(''), { title: 'Look do dia' });
+}
+function estanteCard(d) {
+  if (!D.lume) return card('estante', errOf('lume') || empty('Carregando…'));
+  const S = estante(), plans = S.plans.filter(p => p.date === d);
+  const reading = [...new Map(Object.values(S.books).filter(b => b.status === 'Lendo').map(b => [b._id, b])).values()];
+  const pl = plans.length ? `<div class="list">${plans.map(p => { const b = S.books[p.bookId], dn = S.actual(p.bookId, d); return `<div class="li"><span class="dot" style="background:#b48a2c"></span><span class="t"><b>${esc(b.title)}</b>${bar(pct(dn, p.pages), '#b48a2c')}<small>${dn} de ${p.pages} páginas hoje</small></span></div>`; }).join('')}</div>` : empty('Sem meta de leitura para hoje.');
+  const rd = reading.length ? `<h3 style="font-size:13px;margin:12px 0 4px;color:var(--muted)">LENDO</h3><div class="list">${reading.slice(0, 4).map(b => { const t = S.total(b._id); return `<div class="li"><span class="t"><b>${esc(b.title)}</b><small>${esc(b.author || '')}${b.pages ? ' · pág. ' + t + ' de ' + b.pages : ''}</small>${b.pages ? bar(pct(t, b.pages), '#b48a2c') : ''}</span></div>`; }).join('')}</div>` : '';
+  return card('estante', pl + rd, { title: 'Estante · metas' });
+}
+function viewDia() {
+  const d = ref;
+  return `<div class="grid">${safe(heroDia, d)}${safe(ringDia, d)}${safe(tilesDia, d)}${quickDia()}
+  ${agendaCard(d, d)}${safe(mareCard, d)}${safe(menuCard, d)}
+  ${safe(degrauCard, d)}${safe(ritmoCard, d)}${safe(estanteCard, d)}
+  ${safe(fichCard, d)}${safe(acervoCard, d)}${safe(camarimCard, d)}</div>`;
+}
+
+/* ---------- SEMANA ---------- */
+function grifoQuotes(a, b) { return rowsP(D.grifo).filter(q => q.text && q.marked >= a && q.marked <= b); }
+function heroSemana(a, b) {
+  const qs = grifoQuotes(addDays(a, -7), addDays(a, -1)), all = qs.length ? qs : rowsP(D.grifo).filter(q => q.text);
+  const q = all[seeded(a, all.length)];
+  if (!q) return `<section class="card hero s8"><div class="eyebrow">Semana de ${br(a)} a ${br(b)}</div><div class="quote">Uma semana de cada vez.</div><div class="meta">Marque frases no Grifo para vê-las aqui.</div>${deco}</section>`;
+  return `<section class="card hero s8"><div class="eyebrow">Grifo · ${qs.length ? 'frase da semana passada' : 'uma frase sua'}</div><div class="quote${q.text.length > 140 ? ' sm' : ''}">“${esc(q.text)}”</div><div class="meta">${esc([q.author, q.title].filter(Boolean).join(' · '))}</div><a class="btn" href="${APPS.grifo.url}" target="_blank" rel="noopener">Abrir o Grifo ↗</a>${deco}</section>`;
+}
+const PAUTA = { x: 'X', li: 'LinkedIn', ig_feed: 'Feed', ig_story: 'Stories' };
+function pautaStatus(r) {
+  const P = D.pauta; if (!P) return null;
+  return Object.entries(P.goals || {}).filter(([, g]) => g && g.target > 0).map(([c, g]) => {
+    const [a, b] = g.period === 'week' ? [monday(r), addDays(monday(r), 6)] : [r.slice(0, 7) + '-01', monthEnd(r.slice(0, 7))];
+    const done = (P.posts || []).filter(p => p.status === 'publicado' && p.date >= a && p.date <= b && (p.channels || []).includes(c)).length;
+    const plan = (P.posts || []).filter(p => p.status !== 'publicado' && p.date && p.date >= a && p.date <= b && (p.channels || []).includes(c)).length;
+    return { c, g, done, plan };
+  });
+}
+function ringSemana(a, b) {
+  const r = refIn(a, b), parts = [];
+  (pautaStatus(r) || []).filter(x => x.g.period === 'week').forEach(x => parts.push(Math.min(1, x.done / x.g.target)));
+  if (D.fichario) fich().goals(r).filter(g => g.per === 'week').forEach(g => parts.push(g.p));
+  (degrau(r) || []).forEach(x => { if (x.weekly) parts.push(Math.min(1, x.weekDone / x.times)); });
+  const p = parts.length ? sum(parts) / parts.length * 100 : null;
+  return `<section class="card s4 ringcard"><h2 style="margin-bottom:12px">Metas da semana</h2>${ring(p, parts.length + ' metas semanais', 'Pauta, Fichário e hábitos semanais do Degrau.')}</section>`;
+}
+function podioCard(a, b) {
+  const C = D.curadoria, S = D.podio;
+  if (!C && !S) return card('podio', errOf('curadoria', 'podio') || empty('Carregando…'), { span: 's7' });
+  const m = new Map([...(C?.events || []), ...(S?.events || [])].map(x => [x.id, x]));
+  const ev = [...m.values()].filter(x => !x.deleted && x.date >= a && x.date <= b).sort((x, y) => (y.priority || 0) - (x.priority || 0) || x.date.localeCompare(y.date) || String(x.time || '').localeCompare(String(y.time || '')));
+  const top = ev.slice(0, 7).sort((x, y) => x.date.localeCompare(y.date) || String(x.time || '').localeCompare(String(y.time || '')));
+  const sumy = C?.weekStart === a && C.summary ? `<p style="margin:0 0 10px;font-size:14px">${esc(C.summary)}</p>` : '';
+  return card('podio', sumy + (top.length ? `<div class="list">${top.map(e => `<div class="li"><span class="dot" style="background:${e.priority >= 3 ? '#d77a4a' : '#4f6b58'}"></span><span class="t"><b>${esc(e.title)}</b><small>${esc([e.comp || e.sport, e.result || e.watch].filter(Boolean).join(' · '))}</small></span><span class="r">${esc(brDay(e.date))}<br>${esc(e.time || '')}</span></div>`).join('')}</div>${ev.length > top.length ? `<p class="muted" style="font-size:13px">+ ${ev.length - top.length} evento(s) na semana</p>` : ''}` : empty('Nenhum evento curado para esta semana.')), { span: 's7', title: 'Pódio · destaques da semana' });
+}
+function vitrolaCard(a) {
+  if (!D.discos) return card('vitrola', errOf('discos') || empty('Carregando…'));
+  const list = D.discos; if (!list.length) return card('vitrola', empty('Nenhum disco na lista “quero ouvir”.'));
+  const x = list[seeded('vitrola' + a, list.length)], cover = safeUrl(x.itunes_cover_url) || safeUrl(x.cover_url), link = safeUrl(x.listening_url) || safeUrl(x.spotify_url) || safeUrl(x.youtube_url) || APPS.vitrola.url;
+  return card('vitrola', `<a class="cover" href="${esc(link)}" target="_blank" rel="noopener">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : '<img alt="">'}<span><small>Sugestão da semana</small><b style="display:block;font-size:17px;margin:2px 0">${esc(x.title)}</b><span>${esc(x.artist || '')}${x.release_year ? ' · ' + x.release_year : ''}</span><span class="btn" style="background:var(--sage2);margin-top:10px">▶ Ouvir</span></span></a><p class="muted" style="font-size:12.5px;margin:10px 0 0">Sorteado entre ${list.length} discos que você quer ouvir.</p>`, { title: 'Vitrola' });
+}
+function etiquetaCard() {
+  const S = D.etiqueta; if (!S) return card('etiqueta', errOf('etiqueta') || empty('Carregando…'));
+  const prod = Object.fromEntries((S.products || []).map(p => [p.id, p]));
+  const list = (S.list || []).map(i => ({ ...i, p: prod[i.product] })).filter(i => i.p);
+  if (!list.length) return card('etiqueta', empty('Sua lista de compras está vazia.'), { title: 'Etiqueta · comprar' });
+  const cats = [...new Set(list.map(i => i.p.category || 'Outros'))];
+  return card('etiqueta', cats.map(c => `<div class="agday">${esc(c)}</div><div class="list">${list.filter(i => (i.p.category || 'Outros') === c).map(i => `<div class="li"><span class="dot" style="background:#d77a4a"></span><span class="t"><b>${esc(i.p.name)}</b><small>${esc([i.p.brand, i.note].filter(Boolean).join(' · '))}</small></span><span class="r">${fmt(i.qty)}×</span></div>`).join('')}</div>`).join('') + `<p class="muted" style="font-size:13px">${list.length} item(ns) na lista</p>`, { title: 'Etiqueta · comprar' });
+}
+function postalCard(a, b, span = 's4') {
+  const S = D.postal; if (!S) return card('postal', errOf('postal') || empty('Carregando…'), { span });
+  const ex = (S.experiences || []).filter(e => !e.deleted);
+  const wk = ex.filter(e => e.date >= a && e.date <= b).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
+  const next = ex.filter(e => e.date > b && e.date <= addDays(b, 30) && e.status !== 'Realizada').sort((x, y) => x.date.localeCompare(y.date)).slice(0, 3);
+  const trips = (S.trips || []).filter(t => !t.deleted && t.end >= a && t.start <= addDays(b, 60));
+  const y = a.slice(0, 4), goals = (S.goals || []).filter(g => String(g.year) === y);
+  const li = e => `<div class="li"><span class="dot" style="background:${e.status === 'Realizada' ? '#4f8a5f' : '#3f74b5'}"></span><span class="t"><b>${esc(e.name)}</b><small>${esc([e.category, e.place].filter(Boolean).join(' · '))}</small></span><span class="r">${esc(brDay(e.date))}${e.time ? '<br>' + esc(e.time) : ''}</span></div>`;
+  let h = wk.length ? `<div class="list">${wk.map(li).join('')}</div>` : empty('Nenhuma experiência nesta semana.');
+  if (next.length) h += `<div class="agday" style="margin-top:12px">Próximas</div><div class="list">${next.map(li).join('')}</div>`;
+  if (trips.length) h += `<div class="agday" style="margin-top:12px">Viagens</div><div class="list">${trips.map(t => `<div class="li"><span style="font-size:18px">✈️</span><span class="t"><b>${esc(t.name)}</b><small>${esc(t.destination || '')}</small></span><span class="r">${br(t.start)}${t.end !== t.start ? '–' + br(t.end) : ''}</span></div>`).join('')}</div>`;
+  if (goals.length) h += `<div class="agday" style="margin-top:12px">Metas de ${y}</div>` + goals.map(g => { const n = ex.filter(e => e.status === 'Realizada' && e.category === g.category && String(e.date).startsWith(y)).length; return `<div style="margin:6px 0"><small>${esc(g.category)}: ${n} de ${g.target}</small>${bar(pct(n, g.target), '#3f74b5')}</div>`; }).join('');
+  return card('postal', h, { span });
+}
+function grifoCard(a) {
+  if (!D.grifo) return card('grifo', errOf('grifo') || empty('Carregando…'), { span: 's6' });
+  const qs = grifoQuotes(addDays(a, -7), addDays(a, -1)).sort((x, y) => x.marked.localeCompare(y.marked));
+  return card('grifo', qs.length ? qs.map(q => `<div class="quote2">“${esc(q.text)}”<small class="muted">${esc([q.author, q.title, q.page ? 'p. ' + q.page : ''].filter(Boolean).join(' · '))} · ${br(q.marked)}</small></div>`).join('') : empty('Nenhuma frase marcada na semana passada.'), { span: 's6', title: 'Grifo · frases da semana passada' });
+}
+function podList(k, a, b) {
+  const rows = D[k]; if (!rows) return errOf(k) || empty('Carregando…');
+  const eps = rowsP(rows).filter(x => x.kind === 'episode' && x.status === 'pending').sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')));
+  const novos = eps.filter(e => String(e.date || '').slice(0, 10) >= a && String(e.date || '').slice(0, 10) <= b).length;
+  return `<a class="hd" href="${APPS[k].url}" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:center;text-decoration:none;margin-bottom:6px"><img src="${esc(APPS[k].icon)}" alt="" style="width:26px;height:26px;border-radius:8px"><b style="flex:1">${esc(APPS[k].n)}</b><span class="tag">${eps.length} para ver</span></a>${novos ? `<small>${novos} novo(s) nesta semana</small>` : ''}<div class="list">${eps.slice(0, 4).map(e => `<a class="li" href="${esc(safeUrl(e.url) || APPS[k].url)}" target="_blank" rel="noopener"><span class="t"><b>${esc(e.title)}</b><small>${esc(e.podcast || '')}${e.date ? ' · ' + br(String(e.date).slice(0, 10)) : ''}</small></span></a>`).join('') || empty('Tudo em dia.')}</div>`;
+}
+function prosaDivaCard(a, b) {
+  return `<section class="card s6"><h2 style="margin-bottom:12px">Para ouvir e assistir</h2><div class="cols2"><div>${safe(podList, 'prosa', a, b)}</div><div>${safe(podList, 'diva', a, b)}</div></div></section>`;
+}
+function ensaioCard(a, b) {
+  if (!D.ensaio) return card('ensaio', errOf('ensaio') || empty('Carregando…'));
+  const it = rowsP(D.ensaio).filter(x => x.title && x._id !== 'settings');
+  const added = it.filter(x => String(x.created || '').slice(0, 10) >= a && String(x.created || '').slice(0, 10) <= b);
+  const read = it.filter(x => x.status === 'done' && String(x.completed || '').slice(0, 10) >= a && String(x.completed || '').slice(0, 10) <= b);
+  const queue = it.filter(x => x.status === 'queue').length;
+  const li = x => `<a class="li" href="${esc(safeUrl(x.url) || APPS.ensaio.url)}" target="_blank" rel="noopener"><span class="t"><b>${esc(x.title)}</b><small>${esc([x.author, x.source, x.type].filter(Boolean).join(' · '))}</small></span></a>`;
+  return card('ensaio', `<div class="kv"><div><small>Lidos</small><b>${read.length}</b></div><div><small>Adicionados</small><b>${added.length}</b></div><div><small>Na fila</small><b>${queue}</b></div></div>${read.length ? `<div class="agday" style="margin-top:12px">Lidos na semana</div><div class="list">${read.map(li).join('')}</div>` : ''}${added.length ? `<div class="agday" style="margin-top:12px">Adicionados</div><div class="list">${added.slice(0, 5).map(li).join('')}</div>` : ''}${!read.length && !added.length ? '<div style="margin-top:8px">' + empty('Nada lido ou adicionado nesta semana.') + '</div>' : ''}`);
+}
+function pulsoCard(a) {
+  if (!D.pulso) return card('pulso', errOf('pulso') || empty('Carregando…'));
+  const doc = id => pulsoKind('doctor').find(r => r.id === id)?.data?.name || '';
+  const visits = pulsoKind('visit').map(r => r.data).filter(v => v.status === 'Agendada' && v.date >= a).map(v => ({ d: v.date, t: v.time, n: v.name, w: doc(v.doctor), k: 'Consulta' }));
+  const exams = pulsoKind('exam').map(r => r.data).filter(x => ['Agendado', 'Solicitado'].includes(x.status)).map(x => ({ d: x.due || '', t: x.time, n: x.name, w: x.lab || doc(x.doctor), k: x.status === 'Agendado' ? 'Exame' : 'Exame a marcar' }));
+  const returns = pulsoKind('doctor').map(r => r.data).filter(x => x.next && x.next >= a && !visits.some(v => v.w === x.name)).map(x => ({ d: x.next, n: 'Retorno: ' + x.name, w: x.specialty || '', k: 'Retorno' }));
+  const all = [...visits, ...exams, ...returns].sort((x, y) => (x.d || '9999').localeCompare(y.d || '9999'));
+  return card('pulso', all.length ? `<div class="list">${all.slice(0, 8).map(x => `<div class="li"><span class="dot" style="background:${x.k === 'Consulta' ? '#3f74b5' : x.k === 'Retorno' ? '#8463c4' : '#d77a4a'}"></span><span class="t"><b>${esc(x.n)}</b><small>${esc([x.k, x.w].filter(Boolean).join(' · '))}</small></span><span class="r">${x.d ? esc(brDay(x.d)) : 'sem data'}${x.t ? '<br>' + esc(x.t) : ''}</span></div>`).join('')}</div>` : empty('Nenhuma consulta ou exame marcado.'), { title: 'Pulso · médicos e exames' });
+}
+function pautaCard(r, span = 's4') {
+  const st = pautaStatus(r); if (!st) return card('pauta', errOf('pauta') || empty('Carregando…'), { span });
+  if (!st.length) return card('pauta', empty('Nenhuma meta de posts definida.'), { span });
+  return card('pauta', `<div class="list">${st.map(x => `<div class="li"><span class="t"><b>${esc(PAUTA[x.c] || x.c)}</b>${bar(pct(x.done, x.g.target), '#7d3a2a')}<small>${x.done} de ${x.g.target} ${x.g.period === 'week' ? 'na semana' : 'no mês'}${x.plan ? ' · ' + x.plan + ' na fila' : ''}</small></span><span class="r">${x.done >= x.g.target ? '✓' : 'faltam ' + (x.g.target - x.done)}</span></div>`).join('')}</div>`, { span, title: 'Pauta · metas de posts' });
+}
+function sequenciaCard() {
+  return card('sequencia', `<p style="margin:0 0 6px">Suas rotinas do dia na ordem certa: Ritual, Cuidado e Ninho num só lugar.</p><a class="btn" style="background:var(--sage2)" href="${APPS.sequencia.url}" target="_blank" rel="noopener">Abrir a Sequência ↗</a>`);
+}
+function viewSemana() {
+  const [a, b] = rangeOf('semana', ref), r = refIn(a, b);
+  return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
+  ${agendaCard(a, b, { span: 's5' })}${safe(podioCard, a, b)}
+  ${safe(vitrolaCard, a)}${safe(etiquetaCard)}${safe(postalCard, a, b)}
+  ${safe(grifoCard, a)}${prosaDivaCard(a, b)}
+  ${safe(ensaioCard, a, b)}${safe(pulsoCard, a)}${safe(pautaCard, r)}
+  ${safe(fichCard, r, 's8')}${sequenciaCard()}</div>`;
+}
+
+/* ---------- MÊS e períodos longos ---------- */
+function piaoCard(period, span = 's7') {
+  const G = piaoGoals(period); if (!G) return card('piao', errOf('piao') || empty('Carregando…'), { span });
+  if (!G.length) return card('piao', empty('Nenhuma meta do Pião para este período.'), { span, title: 'Pião · metas' });
+  return card('piao', `<div class="list">${G.map(x => { const ok = x.p >= 100, behind = x.exp != null && x.p != null && x.p + 0.5 < x.exp; return `<div class="li"><span class="dot" style="background:${esc(x.area?.color || '#4f6b58')}"></span><span class="t"><b>${esc(x.g.title)}</b>${bar(x.p ?? 0, x.area?.color)}<small>${esc(x.area?.name || '')}${x.g.link ? ' · ' + (x.v == null ? 'lendo…' : piaoFmt(x.g.link, x.v) + ' de ' + piaoFmt(x.g.link, x.g.link.target)) : ' · ' + Math.round(x.p) + '%'}${x.exp != null && !ok ? ' · esperado até hoje: ' + Math.round(x.exp) + '%' : ''}</small></span><span class="r">${ok ? '<span class="tag ok">meta batida</span>' : behind ? '<span class="tag warn">abaixo do ritmo</span>' : x.exp != null ? '<span class="tag ok">no ritmo</span>' : ''}</span></div>`; }).join('')}</div>`, { span, title: 'Pião · metas' });
+}
+function heroLongo(v, a, b) {
+  const t = today(), period = piaoKey(v, ref), G = piaoGoals(period) || [];
+  const left = t >= a && t <= b ? diffDays(b, t) : null, past = t > b;
+  const ok = G.filter(x => x.p >= 100 || (x.exp != null && x.p != null && x.p + 0.5 >= x.exp)).length;
+  const words = { mes: 'o mês', trimestre: 'o trimestre', semestre: 'o semestre', ano: 'o ano' }[v];
+  const q = left != null ? (left === 0 ? 'Último dia para fechar ' + words + '.' : 'Faltam ' + left + ' dia' + (left === 1 ? '' : 's') + ' para fechar ' + words + '.') : past ? 'Um olhar para trás: como foi ' + words + '.' : 'Planejando ' + words + ' que vem.';
+  return `<section class="card hero s8"><div class="eyebrow">${esc(rangeLabel(v, ref))}</div><div class="quote">${esc(q)}</div><div class="meta">${G.length ? ok + ' de ' + G.length + ' metas do Pião em dia ou concluídas.' : 'Nenhuma meta do Pião para este período.'}</div><a class="btn" href="${APPS.piao.url}" target="_blank" rel="noopener">Abrir o Pião ↗</a>${deco}</section>`;
+}
+function ringLongo(v) {
+  const G = piaoGoals(piaoKey(v, ref)) || [], ps = G.map(x => x.p).filter(p => p != null);
+  const p = ps.length ? sum(ps) / ps.length : null;
+  return `<section class="card s4 ringcard"><h2 style="margin-bottom:12px">Progresso das metas</h2>${ring(p, G.length + ' meta(s) no Pião', 'Média do progresso das metas deste período.')}</section>`;
+}
+function penduloCard(a, b) {
+  if (!D.ciclos) return card('pendulo', errOf('ciclos') || empty('Carregando…'));
+  const rows = Object.fromEntries(D.ciclos.map(r => [r.dia, r.registro || {}]));
+  const starts = Object.keys(rows).filter(d => rows[d].start === true).sort();
+  const g = starts.slice(1).map((s, i) => diffDays(s, starts[i])), recent = g.slice(-6), mean = recent.length ? Math.round(sum(recent) / recent.length) : null, len = mean || 28;
+  const t = today(), last = starts.filter(s => s <= t).at(-1), next = starts.length ? addDays(starts.at(-1), len) : null, rem = next ? diffDays(next, t) : null;
+  const inMonth = Object.keys(rows).filter(d => d >= a && d <= b), sy = {};
+  inMonth.forEach(d => (rows[d].symptoms || []).forEach(s => sy[s] = (sy[s] || 0) + 1));
+  const startsM = starts.filter(s => s >= a && s <= b);
+  return card('pendulo', `<div class="kv"><div><small>Dia do ciclo</small><b>${last ? diffDays(t, last) + 1 : '—'}</b></div><div><small>Duração média</small><b>${mean ? mean + ' dias' : '—'}</b></div><div><small>Próxima</small><b>${next ? br(next) : '—'}</b></div></div>
+  <p class="muted" style="font-size:13px;margin:10px 0 0">${rem == null ? 'Registre o início do ciclo no Pêndulo.' : rem < 0 ? 'Previsão ultrapassada há ' + (-rem) + ' dia(s).' : rem === 0 ? 'Menstruação estimada para hoje.' : 'Faltam cerca de ' + rem + ' dia(s).'}${mean ? '' : ' Estimativa inicial de 28 dias.'}</p>
+  <div style="margin-top:10px"><small>${inMonth.length} dia(s) registrados no mês${startsM.length ? ' · início em ' + startsM.map(br).join(', ') : ''}</small>${Object.keys(sy).length ? `<div style="margin-top:6px">${Object.entries(sy).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([s, n]) => `<span class="tag">${esc(s)} · ${n}</span>`).join('')}</div>` : ''}</div>`);
+}
+function pipocaCard(a, b) {
+  if (!D.pipoca) return card('pipoca', errOf('pipoca') || empty('Carregando…'));
+  const st = Object.fromEntries(D.pipoca.map(r => [r.id, r.payload || {}]));
+  const films = Object.entries(st).filter(([id]) => id.startsWith('film:'));
+  const title = (id, s) => s.title || id.split(':')[1].replace(/\b\w/g, c => c.toUpperCase());
+  const m = a.slice(0, 7), qs = [[m + '-01', m + '-15'], [m + '-16', monthEnd(m)]];
+  const half = d => d.slice(0, 8) + (+d.slice(8) <= 15 ? '01' : '16');
+  const goal = p => { const n = st['quinzena:' + p]?.goal; return Number.isInteger(n) && n >= 0 ? n : 3; };
+  const rows = qs.map(([p, e]) => { const seen = films.filter(([, s]) => s.watchedDate && s.watchedDate >= p && s.watchedDate <= e); const planned = films.filter(([, s]) => !s.watchedDate && ((Array.isArray(s.planPeriods) && s.planPeriods.includes(p)) || (s.planDate && half(s.planDate) === p))); return { p, e, g: goal(p), seen, planned }; });
+  return card('pipoca', rows.map(r => `<div style="margin-bottom:12px"><small>Quinzena ${br(r.p)}–${br(r.e)}</small>${bar(pct(r.seen.length, r.g), '#283644')}<small><b>${r.seen.length} de ${r.g}</b> filmes${r.planned.length ? ' · ' + r.planned.length + ' planejado(s)' : ''}</small>${r.seen.length || r.planned.length ? `<div style="margin-top:4px">${r.seen.map(([id, s]) => `<span class="tag ok">✓ ${esc(title(id, s))}</span>`).join('')}${r.planned.map(([id, s]) => `<span class="tag">${esc(title(id, s))}</span>`).join('')}</div>` : ''}</div>`).join(''), { title: 'Pipoca · metas' });
+}
+function maratonaCard(a, b, span = 's4') {
+  if (!D.maratona) return card('maratona', errOf('maratona') || empty('Carregando…'), { span });
+  const rows = D.maratona.filter(r => !r.del || r.del === false || r.del === 'false');
+  const shows = rows.filter(r => r.k === 'show'), goal = Number(rows.find(r => r.id === 'settings')?.goal) || 0;
+  const name = r => r.t || r.o || r.id.replace(/^show:/, '').replace(/\b\w/g, c => c.toUpperCase());
+  const eps = shows.flatMap(s => Object.values(s.w || {}).filter(w => w && w.date && w.date >= a && w.date <= b).map(w => ({ s, w })));
+  const per = {}; eps.forEach(x => per[x.s.id] = (per[x.s.id] || 0) + 1);
+  const y = a.slice(0, 4), done = shows.filter(s => s.st === 'Concluída' && String(s.done || '').startsWith(y)).length;
+  const watching = shows.filter(s => s.st === 'Assistindo');
+  return card('maratona', `<div class="kv"><div><small>Episódios no período</small><b>${eps.length}</b></div><div><small>Séries concluídas em ${y}</small><b>${done}${goal ? ' / ' + goal : ''}</b></div></div>${goal ? `<div style="margin-top:8px"><small>Meta anual de séries</small>${bar(pct(done, goal), '#b0566a')}</div>` : ''}
+  ${Object.keys(per).length ? `<div class="agday" style="margin-top:12px">Assistidos</div><div>${Object.entries(per).sort((x, y2) => y2[1] - x[1]).slice(0, 6).map(([id, n]) => `<span class="tag">${esc(name(shows.find(s => s.id === id)))} · ${n} ep.</span>`).join('')}</div>` : ''}
+  ${watching.length ? `<div class="agday" style="margin-top:12px">Assistindo</div><div>${watching.slice(0, 6).map(s => `<span class="tag">${esc(name(s))}</span>`).join('')}</div>` : ''}`, { span, title: 'Maratona · metas' });
+}
+function garimpoCard(a, b) {
+  if (!D.garimpo) return card('garimpo', errOf('garimpo') || empty('Carregando…'), { span: 's6' });
+  const it = D.garimpo.filter(x => x.s && x.s >= a && x.s <= b), by = {};
+  it.forEach(x => { const c = x.c && x.c !== 'false' ? x.c : 'Sem categoria'; by[c] = (by[c] || 0) + 1; });
+  const top = Object.entries(by).sort((x, y) => y[1] - x[1]), max = top[0]?.[1] || 1;
+  return card('garimpo', `<div class="big">${it.length} <small>salvos no período</small></div>${top.length ? `<div style="margin-top:10px">${top.slice(0, 8).map(([c, n]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(c)}</span><b>${n}</b></div>${bar(n / max * 100, '#b48a2c')}</div>`).join('')}</div>` : empty('Nada salvo neste período.')}`, { span: 's6', title: 'Garimpo · resumo' });
+}
+function cultivoCard(a, b) {
+  const S = D.cultivo; if (!S) return card('cultivo', errOf('cultivo') || empty('Carregando…'), { span: 's12' });
+  const t = today(), ps = (S.promises || []).filter(p => p.start <= b && p.end >= a).sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
+  if (!ps.length) return card('cultivo', empty('Nenhuma promessa neste período.'), { span: 's12', title: 'Cultivo · promessas' });
+  const doneOf = p => Math.max(0, Math.floor(Number(p.creditedDays) || 0)) + Object.keys(p.log || {}).filter(k => (p.prayerIds?.length || 0) > 0 && p.prayerIds.every(id => (p.log[k] || []).includes(id))).length;
+  return card('cultivo', `<div class="cols2">${ps.map(p => { const d = doneOf(p), tot = Number(p.days) || 1, todayOk = (p.prayerIds?.length || 0) > 0 && p.prayerIds.every(id => (p.log?.[t] || []).includes(id)); return `<div class="li" style="border:0"><span class="t"><b>${esc(p.name)}</b>${bar(pct(d, tot), '#5f8268')}<small>${p.start > t ? 'Começa em ' + br(p.start) : d + ' de ' + tot + ' dias'} · até ${br(p.end)}${p.start <= t && p.end >= t ? (todayOk ? ' · <span class="tag ok">rezada hoje</span>' : ' · <span class="tag warn">falta hoje</span>') : ''}</small></span></div>`; }).join('')}</div>`, { span: 's12', title: 'Cultivo · promessas' });
+}
+function viewMes() {
+  const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
+  return `<div class="grid">${safe(heroLongo, 'mes', a, b)}${safe(ringLongo, 'mes')}
+  ${agendaCard(a, b, { span: 's5', max: 30 })}${safe(piaoCard, piaoKey('mes', ref))}
+  ${safe(penduloCard, a, b)}${safe(pipocaCard, a, b)}${safe(maratonaCard, a, b)}
+  ${safe(garimpoCard, a, b)}${safe(pautaCard, r, 's6')}</div>`;
+}
+function viewLongo(v) {
+  const [a, b] = rangeOf(v, ref);
+  let extra = '';
+  if (v === 'trimestre') extra = safe(cultivoCard, a, b);
+  if (v === 'ano') extra = safe(maratonaCard, a, b) + safe(postalCard, a, b) + safe(acervoAno);
+  return `<div class="grid">${safe(heroLongo, v, a, b)}${safe(ringLongo, v)}
+  ${agendaCard(a, b, { span: 's5', max: 40 })}${safe(piaoCard, piaoKey(v, ref))}${extra}</div>`;
+}
+function acervoAno() { return acervoCard(refIn(...rangeOf('ano', ref))); }
+function viewApps() {
+  return `<div class="grid"><section class="card s12"><h2 style="margin-bottom:14px">Meus apps</h2><div class="apps">${Object.entries(APPS).filter(([k]) => k !== 'agenda').sort((x, y) => x[1].n.localeCompare(y[1].n)).map(([, A]) => `<a href="${A.url}" target="_blank" rel="noopener"><img src="${esc(A.icon)}" alt="" loading="lazy">${esc(A.n)}</a>`).join('')}</div></section>
+  <section class="card s12"><h2 style="margin-bottom:8px">Google Agenda</h2><p class="muted" style="margin-top:0">${CAL.state === 'ok' ? 'Conectada ✓' : CAL.state === 'disconnected' ? 'Ainda não conectada.' : CAL.err ? esc(CAL.err) : 'Verificando…'}</p><div class="setrow"><button class="primary" data-act="cal-connect">${CAL.state === 'ok' ? 'Reconectar' : 'Conectar'}</button>${CAL.state === 'ok' ? '<button data-act="cal-disconnect">Desconectar</button>' : ''}</div></section></div>`;
+}
+
+/* ---------- render ---------- */
+function greet() {
+  const h = new Date().getHours(), n = (D.astral?.profile?.name || user?.user_metadata?.full_name || '').split(' ')[0];
+  return (h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + (n ? ', ' + n : '') + ' ' + (h >= 5 && h < 18 ? '☀️' : '🌙');
+}
+function render() {
+  if (!user) return;
+  const navHtml = VIEWS.map(([k, t, p]) => `<button data-view="${k}" class="${view === k ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>${t}</button>`).join('');
+  $('nav').innerHTML = navHtml;
+  $('mtabs').innerHTML = VIEWS.map(([k, t]) => `<button data-view="${k}" class="${view === k ? 'on' : ''}">${t.replace('Trimestral', 'Trim.').replace('Semestral', 'Sem.')}</button>`).join('') + `<button data-view="apps" class="${view === 'apps' ? 'on' : ''}">Apps</button>`;
+  document.querySelectorAll('aside .foot [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  $('greet').textContent = greet();
+  const T = { dia: 'Seu dia', semana: 'Sua semana', mes: 'Seu mês', trimestre: 'Seu trimestre', semestre: 'Seu semestre', ano: 'Seu ano', apps: 'Meus apps' };
+  $('title').textContent = T[view];
+  $('sub').textContent = view === 'dia' ? longDay(ref) : view === 'apps' ? 'Toque para abrir' : rangeLabel(view, ref) + (['mes', 'trimestre', 'semestre'].includes(view) ? ' · ' + br(rangeOf(view, ref)[0]) + ' a ' + br(rangeOf(view, ref)[1]) : '');
+  $('ctrl').style.visibility = view === 'apps' ? 'hidden' : '';
+  $('range').textContent = view === 'apps' ? '' : rangeLabel(view, ref);
+  const y = scrollY;
+  $('view').innerHTML = view === 'dia' ? viewDia() : view === 'semana' ? viewSemana() : view === 'mes' ? viewMes() : view === 'apps' ? viewApps() : viewLongo(view);
+  scrollTo(0, y);
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click', async e => {
+  const v = e.target.closest('[data-view]'); if (v) { view = v.dataset.view; try { localStorage.setItem('mirante-view', view); } catch { } render(); scrollTo(0, 0); return; }
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const act = a.dataset.act;
+  if (act === 'cal-connect') connectCal();
+  if (act === 'cal-retry') { const [x, y] = rangeOf(view === 'apps' ? 'dia' : view, ref); CAL.state = 'unknown'; loadCal(x, y, true); }
+  if (act === 'cal-disconnect') { if (!confirm('Desconectar o Google Agenda do Mirante?')) return; try { await calFn('disconnect'); CAL.state = 'disconnected'; CAL.cache = {}; render(); } catch (er) { alert(er.message); } }
+});
+$('prev').onclick = () => { ref = shiftRef(view, ref, -1); render(); };
+$('next').onclick = () => { ref = shiftRef(view, ref, 1); render(); };
+$('todayBtn').onclick = () => { ref = today(); render(); };
+$('reload').onclick = () => { CAL.cache = {}; loadAll(); };
+$('logout').onclick = async () => { await sb.auth.signOut(); try { localStorage.removeItem(cacheKey()); } catch { } location.reload(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && Date.now() - (loadedAt || 0) > 10 * 60000) { if (ref < today() && view === 'dia') ref = today(); CAL.cache = {}; loadAll(); } });
+
+/* ---------- login ---------- */
+const msg = t => { $('loginMsg').textContent = t; };
+$('loginForm').onsubmit = async e => { e.preventDefault(); msg('Entrando…'); const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value }); msg(error ? 'Não foi possível entrar: ' + error.message : ''); };
+$('signup').onclick = async () => { if (!$('loginForm').reportValidity()) return; msg('Criando conta…'); const { error } = await sb.auth.signUp({ email: $('email').value.trim(), password: $('pass').value, options: { emailRedirectTo: location.origin + location.pathname } }); msg(error ? error.message : 'Conta criada. Confira seu e-mail para confirmar.'); };
+$('google').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+
+function start(session) {
+  const u = session?.user || null;
+  if (!u) { user = null; $('app').classList.add('hidden'); $('login').classList.remove('hidden'); return; }
+  if (user?.id === u.id) return;
+  user = u; $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  try { const v = localStorage.getItem('mirante-view'); if (v && (VIEWS.some(x => x[0] === v) || v === 'apps')) view = v; } catch { }
+  readCache(); render(); loadAll();
+  if (D.astral?.profile) loadAstral();
+  calFn('status').then(j => { if (!j.connected) { CAL.state = 'disconnected'; render(); } }).catch(() => { });
+}
+sb.auth.getSession().then(({ data }) => start(data.session));
+sb.auth.onAuthStateChange((_e, s) => start(s));
+setInterval(() => { if (user && view === 'dia' && ref === addDays(today(), -1)) { ref = today(); render(); } }, 60000);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
