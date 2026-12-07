@@ -1182,6 +1182,21 @@ function todoistCard(v, a, b, span = 's4') {
     const days = Array.from({ length: 7 }, (_, i) => addDays(a, i));
     h = `<div class="tdweek">${days.map(d => { const l = T.filter(t => t.due?.date === d).sort(ord); return `<div class="tdday${d === today() ? ' today' : ''}"><div class="agday" style="margin:0 0 4px">${esc(brDay(d))}</div>${l.length ? `<div class="tasks">${l.map(t => tdRow(t, d, false)).join('')}</div>` : '<div class="muted" style="font-size:12.5px">—</div>'}</div>`; }).join('')}</div>`;
     const nod = T.filter(t => !t.due && tdProject('mes', a)?.id === t.project);
+  } else if (v === 'mes') {
+    const p = tdProject('mes', refIn(a, b)), first = pd(a).getDay(), lead = (first + 6) % 7, n = +b.slice(8), t0 = today();
+    const inMonth = T.filter(t => t.due?.date && t.due.date >= a && t.due.date <= b).sort(ord);
+    const chip = t => { const info = /^\*\s/.test(t.content), txt = info ? t.content.replace(/^\*\s+/, '') : t.content; return `<a class="calchip${info ? ' info' : ''}" href="https://app.todoist.com/app/task/${encodeURIComponent(t.id)}" target="_blank" rel="noopener" title="${esc(txt)}" style="--p:${TD_PRI[t.priority] || TD_PRI[1]}">${esc(txt)}</a>`; };
+    let cells = '';
+    for (let i = 0; i < lead; i++) cells += '<div class="calcell out"></div>';
+    for (let i = 1; i <= n; i++) {
+      const d = a.slice(0, 8) + pad(i), l = inMonth.filter(t => t.due.date === d);
+      cells += `<div class="calcell${d === t0 ? ' today' : ''}${d < t0 ? ' past' : ''}"><span class="calnum">${i}</span>${l.slice(0, 3).map(chip).join('')}${l.length > 3 ? `<span class="calmore" title="${esc(l.slice(3).map(x => x.content.replace(/^\*\s+/, '')).join(' · '))}">+${l.length - 3}</span>` : ''}</div>`;
+    }
+    while ((lead + n) % 7 && cells.split('calcell').length - 1 < Math.ceil((lead + n) / 7) * 7) cells += '<div class="calcell out"></div>';
+    const undated = p ? T.filter(t => t.project === p.id && !t.due).sort(ord) : [];
+    h = `<div class="calgrid">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map(w => `<div class="calhead">${w}</div>`).join('')}${cells}</div>`
+      + (undated.length ? `<div class="agday" style="margin-top:14px">Sem data · ${esc(p.name)}</div><div class="tasks">${undated.map(t => tdRow(t, a, false)).join('')}</div>` : '')
+      + (!p ? '<p class="muted" style="font-size:12.5px;margin-top:8px">Não encontrei o projeto deste mês em "Meu planejamento"; o calendário mostra as tarefas com data de todos os projetos do planejamento.</p>' : '');
   } else {
     const p = tdProject(v, refIn(a, b));
     if (!p) h = empty('Não encontrei no Todoist o projeto deste período dentro de "Meu planejamento".');
