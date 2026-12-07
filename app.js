@@ -956,8 +956,9 @@ function viewSemana() {
   ${safe(todoistCard, 'semana', a, b, 's12')}
   ${agendaCard(a, b, { span: 's4', picker: true })}${safe(podioCard, a, b, 's4')}${safe(mareWeekCard, a, 's4')}
   ${safe(maratonaWeekCard, a, 's3 mrow')}${safe(pipocaWeekCard, a, 's3 mrow')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
-  ${safe(vitrolaCard, a)}${safe(etiquetaCard)}${safe(postalCard, a, b)}
-  ${safe(ensaioCard, a, b, 's3')}${safe(pulsoCard, a, 's3')}${safe(pautaCard, r, 's3')}${safe(fichCard, r, 's3')}</div>`;
+  ${safe(bolsoWeekCard, a)}${safe(vitrolaCard, a)}${safe(etiquetaCard)}
+  ${safe(postalCard, a, b)}${safe(ensaioCard, a, b, 's4')}${safe(pulsoCard, a, 's4')}
+  ${safe(pautaCard, r, 's4')}${safe(fichCard, r, 's8')}</div>`;
 }
 
 /* ---------- MÊS e períodos longos ---------- */
@@ -1262,6 +1263,23 @@ function bolsoCard_(d, span = 's6') {
   const list = xs.length ? `<div class="list">${xs.map(t => `<div class="li"><span class="dot" style="background:#b48a2c"></span><span class="t"><b>${esc(t.desc || t.category)}</b><small>${esc([t.category, methodName(t.method), t.method === 'credit' ? bolsoCard(S, t.card) + (t.installments > 1 ? ' · ' + t.installments + 'x' : '') : bolsoAcc(S, t.account)].filter(Boolean).join(' · '))}</small></span><span class="r"><b style="color:var(--ink)">${brl(t.amount)}</b></span></div>`).join('')}</div>` : empty(d === today() ? 'Nenhum gasto registrado hoje.' : 'Nenhum gasto neste dia.');
   const btns = d <= today() ? `<div class="spend-btns"><button class="primary" data-act="spend" data-cat="">+ Novo gasto</button>${quick.map(c => `<button data-act="spend" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : '';
   return card('bolso', `<div class="big">${brl(tot)} <small>${xs.length ? 'em ' + xs.length + ' gasto(s)' : ''}</small></div>${btns}<div style="margin-top:8px">${list}</div>`, { span, title: 'Gastos do dia' });
+}
+const UBER_RE = /\buber\b|\b99\s?(pop|taxi|táxi)?\b|\btáxi\b|\btaxi\b|\bindrive\b/i;
+function bolsoWeekCard(a, span = 's4') {
+  const S = D.bolso, T = 'Bolso · semana'; if (!S) return card('bolso', errOf('bolso') || empty('Carregando…'), { span, title: T });
+  const b = addDays(a, 6), exp = (S.tx || []).filter(t => t && t.kind === 'expense' && !t.deleted && typeof t.date === 'string');
+  const xs = exp.filter(t => t.date >= a && t.date <= b).sort((x, y) => y.date.localeCompare(x.date)), tot = sum(xs.map(t => +t.amount || 0));
+  const prev = sum(exp.filter(t => t.date >= addDays(a, -7) && t.date < a).map(t => +t.amount || 0)), diff = tot - prev;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(a, i)), perDay = days.map(d => sum(xs.filter(t => t.date === d).map(t => +t.amount || 0))), mx = Math.max(1, ...perDay);
+  const li = t => `<div class="bw-li"><span>${esc(t.desc || t.category)}<small>${esc(brDay(t.date))} · ${esc(t.category || '')}</small></span><b>${brl(+t.amount || 0)}</b></div>`;
+  const ub = xs.filter(t => UBER_RE.test(t.desc || '')), ubTot = sum(ub.map(t => +t.amount || 0));
+  const cats = {}; xs.forEach(t => { const c = t.category || 'Outros'; (cats[c] ||= []).push(t); });
+  const catRows = Object.entries(cats).map(([c, l]) => [c, l, sum(l.map(t => +t.amount || 0))]).sort((x, y) => y[2] - x[2]);
+  const bars = `<div class="bw-bars">${days.map((d, i) => `<div class="bw-bar${d === today() ? ' today' : ''}" title="${esc(brDay(d))} · ${brl(perDay[i])}"><i style="height:${Math.max(perDay[i] ? 6 : 0, perDay[i] / mx * 100)}%"></i><small>${SEM[pd(d).getDay()].slice(0, 1).toUpperCase()}</small></div>`).join('')}</div>`;
+  const uber = `<details class="bw-uber"><summary><span>🚗 Uber e corridas</span><b>${brl(ubTot)}</b><small>${ub.length} corrida(s)${ub.length ? ' · ver' : ''}</small></summary>${ub.map(li).join('')}</details>`;
+  const catsH = catRows.length ? catRows.map(([c, l, v]) => `<details class="bw-cat"><summary><span>${esc(c)}</span><b>${brl(v)}</b>${bar(pct(v, tot), '#b48a2c')}<small>${l.length} gasto(s)</small></summary>${l.map(li).join('')}</details>`).join('') : empty('Nenhum gasto nesta semana.');
+  const body = `<div class="big">${brl(tot)} <small>${xs.length} gasto(s)</small></div><p class="muted" style="font-size:12px;margin:2px 0 8px">${prev || tot ? (diff === 0 ? 'Igual à semana passada' : brl(Math.abs(diff)) + (diff > 0 ? ' a mais' : ' a menos') + ' que a semana passada') : ''}</p>${bars}${uber}<div class="bw-cats">${catsH}</div>`;
+  return card('bolso', body, { span, title: T });
 }
 function spendForm(cat) {
   const S = D.bolso; if (!S) return;
