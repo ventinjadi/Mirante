@@ -117,6 +117,7 @@ const LOAD = {
   prosa: () => all('prosa_items', 'id,payload'), diva: () => all('diva_items', 'id,payload'),
   ensaio: () => all('ensaio_items', 'id,payload'), grifo: () => all('grifo_items', 'id,payload'),
   pipoca: () => all('pipoca_items', 'id,payload'),
+  pautaMedia: () => all('pauta_media', 'post_id,drive_id,thumb,created_at'),
   maratona: () => all('maratona_items', 'id,k:payload->>kind,t:payload->>title,o:payload->>original,st:payload->>status,done:payload->>completedAt,w:payload->watched,goal:payload->goal,del:payload->deleted'),
   garimpo: () => all('garimpo_items', 's:payload->>savedAt,c:payload->>category'),
   camarim: () => all('camarim_entries', 'id,kind,data', q => q.in('kind', ['looks', 'acervo'])),
@@ -583,6 +584,21 @@ function hydratePhotos() {
   });
 }
 const driveId = v => String(v || '').replace(/^drive:/, '');
+const PAUTA_CH = { ig_story: ['Stories', '#c2577a'], ig_feed: ['Feed', '#8a5bb0'], li: ['LinkedIn', '#2f6f9f'], x: ['X', '#2b2b2b'] };
+function lastPostCard(d, span = 's4') {
+  const P = D.pauta; if (!P) return card('pauta', errOf('pauta') || empty('Carregando…'), { span, title: 'Última postagem' });
+  const done = (P.posts || []).filter(p => p.status === 'publicado' && p.date && p.date <= d).sort((a, b) => b.date.localeCompare(a.date) || String(b.created || '').localeCompare(String(a.created || '')));
+  const p = done[0];
+  if (!p) return card('pauta', empty('Nenhum post publicado registrado no Pauta.'), { span, title: 'Última postagem' });
+  const media = (D.pautaMedia || []).filter(m => m.post_id === p.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const m = media[0], thumb = m?.thumb && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(m.thumb) ? m.thumb : '';
+  const img = m ? `<div class="lookph postph">${m.drive_id && /^[A-Za-z0-9_-]+$/.test(m.drive_id) ? `<img data-drive="${esc(m.drive_id)}" alt=""${thumb ? ` src="${thumb}"` : ''}>` : `<img src="${thumb}" alt="">`}<span class="lookempty">📷</span>${media.length > 1 ? `<span class="pinlabel" style="left:auto;right:10px;top:10px">+${media.length - 1}</span>` : ''}</div>` : '';
+  const ago = diffDays(d, p.date), when = ago === 0 ? 'hoje' : ago === 1 ? 'ontem' : 'há ' + ago + ' dias';
+  const title = p.title || (p.text ? p.text.split('\n')[0].slice(0, 80) : '') || 'Post';
+  const text = p.text && p.text.split('\n')[0].slice(0, 80) !== title ? p.text : (p.text || '').split('\n').slice(1).join(' ');
+  setTimeout(hydratePhotos, 0);
+  return card('pauta', `${img}<div style="margin-top:${img ? 10 : 0}px">${(p.channels || []).map(c => `<span class="tag" style="background:${(PAUTA_CH[c] || ['', '#7d3a2a'])[1]}1f;color:${(PAUTA_CH[c] || ['', '#7d3a2a'])[1]}">${esc((PAUTA_CH[c] || [c])[0])}</span>`).join('')}<span class="tag">${esc(when)} · ${br(p.date)}</span></div><b style="display:block;font-size:16px;margin-top:6px">${esc(title)}</b>${text ? `<p class="clamp3" style="margin:4px 0 0;font-size:13.5px;color:#6d5650">${esc(text)}</p>` : ''}${(p.tags || []).length ? `<div style="margin-top:6px">${p.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>` : ''}${safeUrl(p.link) ? `<a class="btn" style="background:var(--sage2)" href="${esc(safeUrl(p.link))}" target="_blank" rel="noopener">Ver post ↗</a>` : ''}`, { span, title: 'Última postagem' });
+}
 function camarimCard(d) {
   if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'));
   const byId = Object.fromEntries(D.camarim.map(r => [r.id, r.data || {}]));
@@ -609,8 +625,9 @@ function viewDia() {
   ${safe(leituraTile, d)}${safe(estudoTile, d)}${quickDia()}
   ${agendaCard(d, d)}${safe(camarimCard, d)}${safe(menuCard, d, 's4')}
   ${safe(degrauCard, d)}${safe(ritmoCard, d)}${safe(estanteCard, d)}
-  ${safe(fichCard, d, 's6')}${safe(acervoCard, d, 's6')}</div>`;
+  ${safe(lastPostCard, d)}${safe(fichCard, d, 's4')}${safe(acervoCard, d, 's4')}</div>`;
 }
+
 
 
 
