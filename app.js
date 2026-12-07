@@ -471,7 +471,7 @@ function estudoTile(d) {
   return `<div class="s4 solo">${tile('fichario', 'rose', hm(studied), 'de estudo hoje', wk ? wk.p * 100 : null, wk ? esc(wk.t.name) : 'sem meta semanal', wk ? hm(wk.m) + ' / ' + hm(wk.g) : '')}</div>`;
 }
 function quickDia(d) {
-  const q = [['menu', 'Registrar refeição', 't-peach'], ['cuidado', 'Registrar cuidado', 't-rose'], ['sequencia', 'Minha rotina', 't-butter'], ['ninho', 'Meu ninho', 't-lilac'], ['postal', 'Registrar experiência', 't-blue']];
+  const q = [['menu', 'Registrar refeição', 't-peach'], ['cuidado', 'Registrar cuidado', 't-rose'], ['pulso', 'Registrar saúde', 't-mint'], ['pendulo', 'Registrar ciclo', 't-lilac'], ['sequencia', 'Minha rotina', 't-butter'], ['ninho', 'Meu ninho', 't-blue'], ['postal', 'Registrar experiência', 't-peach']];
   return `<section class="card s4"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div>${(() => { try { return corpoDia(d); } catch (e) { console.error(e); return ''; } })()}</section>`;
 }
 const PERIOD = { morning: 'Manhã', afternoon: 'Tarde', night: 'Noite', daily: 'Dia' };
