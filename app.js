@@ -122,6 +122,7 @@ const LOAD = {
   pixelEntries: () => all('pixel_entries', 'kind,data'),
   maratona: () => all('maratona_items', 'id,k:payload->>kind,t:payload->>title,o:payload->>original,st:payload->>status,done:payload->>completedAt,w:payload->watched,goal:payload->goal,del:payload->deleted'),
   garimpo: () => all('garimpo_items', 's:payload->>savedAt,c:payload->>category'),
+  cuidado: () => all('cuidado_records', 'kind,day,data,created_at', q => q.in('kind', ['urine', 'stool', 'none']).gte('day', addDays(today(), -60))),
   camarim: () => all('camarim_entries', 'id,kind,data', q => q.in('kind', ['looks', 'acervo'])),
   pulso: () => all('pulso_records', 'id,kind,data'),
   ciclos: () => all('ciclos_diario', 'dia,registro'),
@@ -278,7 +279,12 @@ function degrau(d) {
   return (S.habits || []).filter(h => !h.archived && h.start <= d).map(h => {
     const weekDone = Array.from({ length: 7 }, (_, i) => addDays(w0, i)).filter(x => x <= d && done(h, x)).length;
     const sched = h.freq === 'daily' || (h.freq === 'days' && (h.days || []).includes(dow));
-    return { h, v: val(h, d), goal: goalOf(h, d), ok: done(h, d), sched, weekly: h.freq === 'weekly', times: at(h, w0).times, weekDone };
+    const isSched = x => h.freq === 'daily' || h.freq === 'weekly' || (h.freq === 'days' && (h.days || []).includes(pd(x).getDay()));
+    const m0 = d.slice(0, 7) + '-01', mEnd = monthEnd(d.slice(0, 7)), month = [];
+    for (let x = m0; x <= mEnd; x = addDays(x, 1)) month.push({ x, s: x < h.start ? 'pre' : x > d ? 'fut' : done(h, x) ? 'ok' : isSched(x) && h.freq !== 'weekly' ? (x === d ? 'today' : 'miss') : 'off' });
+    let streak = 0;
+    if (h.freq !== 'weekly') for (let x = done(h, d) ? d : addDays(d, -1), n = 0; x >= h.start && n < 1000; x = addDays(x, -1), n++) { if (done(h, x)) streak++; else if (isSched(x)) break; }
+    return { h, v: val(h, d), goal: goalOf(h, d), ok: done(h, d), sched, weekly: h.freq === 'weekly', times: at(h, w0).times, weekDone, month, streak, monthDone: month.filter(m => m.s === 'ok').length };
   });
 }
 const degrauVal = (h, v) => h.unit === 'ml' ? fmt(v / 1000, 1) + ' L' : h.unit === 'min' ? hm(v) : fmt(v) + (h.unit ? ' ' + h.unit : '');
@@ -409,6 +415,23 @@ function heroDia(d) {
   if (!A) return `<section class="card hero s8"><div class="eyebrow">${esc(longDay(d))}</div><div class="quote">Um dia de cada vez, com calma e intenção.</div><div class="meta">${D.astral?.profile ? 'Carregando o céu do dia…' : 'Cadastre seu mapa no Astral para ver o texto do dia aqui.'}</div><a class="btn" href="${APPS.astral.url}" target="_blank" rel="noopener">Abrir o Astral ↗</a>${deco}</section>`;
   const tone = lv => lv === 0 ? 'ok' : lv === 2 ? 'warn' : '';
   return `<section class="card hero s8 withmoon"><div class="moonbox" title="${esc(A.mi.name)} · ${Math.round(A.mi.ill * 100)}% iluminada">${moonSvg(A.mi.phase)}<small>${esc(A.mi.name)}</small></div><div class="eyebrow">Astral · ${esc(A.mi.icon || '')} ${esc(A.mi.name)} em ${esc(A.sign || '')} · ${Math.round(A.mi.ill * 100)}% iluminada</div><div class="quote sm">${esc(A.summary)}</div><div class="chips">${A.areas.map(a => `<span class="tag ${tone(a.lv)}" title="${esc(a.text)}">${esc(a.i)} ${esc(a.n)}: ${esc(a.label)}</span>`).join('')}</div><a class="btn" href="${APPS.astral.url}" target="_blank" rel="noopener">Ver o dia no Astral ↗</a>${deco}</section>`;
+}
+const URINE = ['#f8f5df', '#f7eba4', '#f5e278', '#edd34c', '#deb82c', '#c99a21', '#ad761c', '#895019'], URINE_N = ['Quase transparente', 'Amarelo muito claro', 'Amarelo claro', 'Amarelo', 'Amarelo intenso', 'Amarelo escuro', 'Âmbar', 'Âmbar escuro'];
+const BRISTOL = ['Bolinhas duras separadas', 'Alongado com caroços', 'Alongado com rachaduras', 'Liso e macio', 'Pedaços macios', 'Pastoso e irregular', 'Líquido'];
+function corpoDia(d) {
+  const H = degrau(d), C = (D.cuidado || []).filter(r => r.day === d).sort((a, b) => String(a.data?.time || a.created_at).localeCompare(String(b.data?.time || b.created_at)));
+  const ur = C.filter(r => r.kind === 'urine'), st = C.filter(r => r.kind === 'stool'), none = C.some(r => r.kind === 'none');
+  const dot = (c, t, cls = '') => `<i class="cdot${cls}" style="background:${c}" title="${esc(t)}"></i>`;
+  const urDots = ur.map(r => { const v = Math.min(8, Math.max(1, +r.data?.value || 4)); return dot(URINE[v - 1], (r.data?.time ? r.data.time + ' · ' : '') + URINE_N[v - 1]); }).join('');
+  const stDots = st.map(r => { const v = Math.min(7, Math.max(1, +r.data?.value || 4)); return dot('#7a4a2e', (r.data?.time ? r.data.time + ' · ' : '') + 'Bristol ' + v + ' · ' + BRISTOL[v - 1]); }).join('');
+  const body = D.cuidado ? `<a class="corpo" href="${esc(APPS.cuidado.url)}" target="_blank" rel="noopener" title="Abrir o Cuidado"><span><small>xixi</small>${urDots || '<i class="cdot empty"></i>'}<em>${ur.length || ''}</em></span><span><small>cocô</small>${stDots || (none ? '<em>nenhum</em>' : '<i class="cdot empty"></i>')}<em>${st.length || ''}</em></span></a>` : (errOf('cuidado') || '');
+  let habits = '';
+  if (H) {
+    const list = H.filter(x => x.sched || x.weekly);
+    habits = list.length ? `<div class="hstreaks">${list.map(x => `<div class="hs"><div class="hs-top"><span class="hs-e">${esc(x.h.emoji || '•')}</span><b>${esc(x.h.name)}</b><span class="hs-n">${x.weekly ? x.weekDone + '/' + x.times + ' sem.' : x.streak ? '🔥 ' + x.streak + (x.streak > 1 ? ' dias' : ' dia') : '—'}</span></div><div class="hs-month" style="--hc:${esc(x.h.color || '#d63b3b')}">${x.month.map(m => `<i class="${m.s}" title="${esc(br(m.x))}"></i>`).join('')}</div></div>`).join('')}</div>` : empty('Nenhum hábito ativo no Degrau.');
+  } else habits = errOf('degrau') || empty('Carregando…');
+  const sched = (H || []).filter(x => x.sched), ok = sched.filter(x => x.ok).length;
+  return `<section class="card s4 corpocard"><a class="hd" href="${APPS.degrau.url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;margin-bottom:10px;text-decoration:none"><h2 style="flex:1">Hábitos do mês</h2><span class="go" style="font-size:12px;color:var(--sage)">${sched.length ? ok + '/' + sched.length + ' hoje · ' : ''}Degrau ↗</span></a>${body}${habits}</section>`;
 }
 function ringDia(d) {
   const H = degrau(d);
@@ -713,7 +736,7 @@ function viewDia() {
   return `<div class="grid">${safe(heroDia, d)}${safe(pinCard, d, true)}${safe(tilesDia, d)}${safe(mareCard, d)}
   ${agendaCard(d, d)}${safe(todoistCard, 'dia', d, d, 's4')}${quickDia()}
   ${safe(bolsoCard_, d, 's8')}${safe(lastPostCard, d, 's4 tall')}${safe(acervoCard, d, 's8')}
-  ${safe(ringDia, d)}${safe(camarimCard, d)}${safe(estanteCard, d, 's4')}
+  ${safe(corpoDia, d)}${safe(camarimCard, d)}${safe(estanteCard, d, 's4')}
   ${safe(ritmoCard, d, 's6')}${safe(fichTasksCard, d, 's6')}</div>`;
 }
 
