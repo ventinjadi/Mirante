@@ -431,11 +431,11 @@ function tilesDia(d) {
 }
 function leituraTile(d) {
   const S = estante(), pg = sum(S.plans.filter(p => p.date === d).map(p => p.pages)), pdn = sum(S.plans.filter(p => p.date === d).map(p => Math.min(p.pages, S.actual(p.bookId, d)))), pall = sum(S.logs.filter(l => l.date === d).map(l => l.pages));
-  return `<div class="s2 solo">${tile('estante', 'butter', pall + ' <small style="font-size:13px">pág.</small>', 'lidas hoje', pg ? pct(pdn, pg) : null, pg ? 'meta ' + pg + ' pág.' : 'sem meta hoje', pg ? Math.round(pct(pdn, pg)) + '%' : '')}</div>`;
+  return `<div class="s4 solo">${tile('estante', 'butter', pall + ' <small style="font-size:13px">pág.</small>', 'lidas hoje', pg ? pct(pdn, pg) : null, pg ? 'meta ' + pg + ' pág.' : 'sem meta hoje', pg ? Math.round(pct(pdn, pg)) + '%' : '')}</div>`;
 }
 function estudoTile(d) {
   const F = fich(), studied = F.minutes(null, d, d), wk = F.goals(d).find(g => g.per === 'week');
-  return `<div class="s2 solo">${tile('fichario', 'rose', hm(studied), 'de estudo hoje', wk ? wk.p * 100 : null, wk ? esc(wk.t.name) : 'sem meta semanal', wk ? hm(wk.m) + ' / ' + hm(wk.g) : '')}</div>`;
+  return `<div class="s4 solo">${tile('fichario', 'rose', hm(studied), 'de estudo hoje', wk ? wk.p * 100 : null, wk ? esc(wk.t.name) : 'sem meta semanal', wk ? hm(wk.m) + ' / ' + hm(wk.g) : '')}</div>`;
 }
 function quickDia() {
   const q = [['menu', 'Registrar refeição', 't-peach'], ['cuidado', 'Registrar cuidado', 't-rose'], ['sequencia', 'Minha rotina', 't-butter'], ['ninho', 'Meu ninho', 't-lilac'], ['postal', 'Registrar experiência', 't-blue']];
@@ -657,11 +657,12 @@ function viewDia() {
   const d = ref;
   return `<div class="grid">${safe(heroDia, d)}${safe(pinCard, d, true)}${safe(tilesDia, d)}${safe(mareCard, d)}
   ${safe(bolsoCard_, d, 's8')}${quickDia()}
-  ${safe(acervoCard, d, 's8')}${safe(lastPostCard, d)}
-  ${agendaCard(d, d)}${safe(camarimCard, d)}${safe(ringDia, d)}
-  ${safe(leituraTile, d)}${safe(estudoTile, d)}${safe(menuCard, d, 's4')}${safe(degrauCard, d)}
-  ${safe(ritmoCard, d)}${safe(estanteCard, d)}${safe(fichCard, d, 's4')}</div>`;
+  ${safe(acervoCard, d, 's8')}${safe(lastPostCard, d, 's4 tall')}${agendaCard(d, d)}${safe(camarimCard, d)}
+  ${safe(ringDia, d)}${safe(leituraTile, d)}${safe(estudoTile, d)}
+  ${safe(menuCard, d, 's4')}${safe(degrauCard, d)}${safe(ritmoCard, d)}
+  ${safe(estanteCard, d, 's6')}${safe(fichCard, d, 's6')}</div>`;
 }
+
 
 
 
