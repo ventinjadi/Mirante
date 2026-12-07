@@ -685,7 +685,7 @@ function estanteCard(d, span = 's4') {
   const S = estante(), plans = S.plans.filter(p => p.date === d);
   const books = [...new Map(Object.values(S.books).map(b => [b._id, b])).values()];
   const planned = [...new Set(plans.map(p => p.bookId))].map(id => S.books[id]).filter(Boolean);
-  const reading = books.filter(b => b.status === 'Lendo' && !planned.includes(b));
+  const reading = books.filter(b => b.status === 'Lendo' && !planned.includes(b) && (!plans.length || S.actual(b._id, d) || S.actual(b.id, d)));
   const goalAll = sum(plans.map(p => p.pages)), doneAll = sum(plans.map(p => Math.min(p.pages, S.actual(p.bookId, d)))), readAll = sum(S.logs.filter(l => l.date === d).map(l => l.pages));
   const row = (b, isPlan) => {
     const id = b._id || b.id, goal = sum(plans.filter(p => p.bookId === id || p.bookId === b.id).map(p => p.pages)), done = S.actual(id, d) || S.actual(b.id, d), tot = S.total(id) || S.total(b.id), cover = safeUrl(b.cover);
