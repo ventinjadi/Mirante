@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="1">
+<meta name="mirante-version" content="2">
 <meta name="theme-color" content="#eef1ea">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -137,6 +137,7 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:12px}
 .apps a{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;font-size:12px;text-align:center}
 .apps img{width:52px;height:52px;border-radius:14px}
+.notice{display:flex;align-items:center;gap:10px;border-radius:14px;padding:10px 14px;margin-bottom:16px;font-size:14px}.notice span{flex:1}.notice.ok{background:var(--mint);color:#2f5a3b}.notice.bad{background:var(--peach);color:#8a4a2a}.notice button{padding:4px 8px}
 .setrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 /* mobile */
 .mtabs{display:none}
@@ -192,11 +193,11 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
    <div class="hello"><p id="greet" style="margin:0"></p><h1 id="title">Mirante</h1><p id="sub"></p></div>
    <div><div class="ctrl" id="ctrl"><button id="prev" aria-label="Período anterior">‹</button><span class="lbl" id="range"></span><button id="next" aria-label="Próximo período">›</button><button id="todayBtn">Hoje</button><button id="reload" aria-label="Atualizar">↻</button></div><div class="status" id="status"></div></div>
   </header>
-  <div id="view"></div>
+  <div id="notice"></div><div id="view"></div>
  </main>
  <nav class="mtabs" id="mtabs"></nav>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

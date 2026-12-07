@@ -85,7 +85,7 @@ const APPS = {
 };
 
 /* ---------- estado ---------- */
-let user = null, view = 'dia', ref = today(), D = {}, E = {}, loadedAt = null, loading = false;
+let notice = null, user = null, view = 'dia', ref = today(), D = {}, E = {}, loadedAt = null, loading = false;
 const CAL = { state: 'unknown', err: '', cache: {} };
 const status = t => { $('status').textContent = t; };
 
@@ -683,6 +683,7 @@ function render() {
   $('ctrl').style.visibility = view === 'apps' ? 'hidden' : '';
   $('range').textContent = view === 'apps' ? '' : rangeLabel(view, ref);
   const y = scrollY;
+  $('notice').innerHTML = notice ? `<div class="notice ${notice.ok ? 'ok' : 'bad'}"><span>${esc(notice.m)}</span><button class="ghost" data-act="notice-close" aria-label="Fechar">✕</button></div>` : '';
   $('view').innerHTML = view === 'dia' ? viewDia() : view === 'semana' ? viewSemana() : view === 'mes' ? viewMes() : view === 'apps' ? viewApps() : viewLongo(view);
   scrollTo(0, y);
 }
@@ -693,6 +694,7 @@ document.addEventListener('click', async e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
   if (act === 'cal-connect') connectCal();
+  if (act === 'notice-close') { notice = null; render(); }
   if (act === 'cal-retry') { const [x, y] = rangeOf(view === 'apps' ? 'dia' : view, ref); CAL.state = 'unknown'; loadCal(x, y, true); }
   if (act === 'cal-disconnect') { if (!confirm('Desconectar o Google Agenda do Mirante?')) return; try { await calFn('disconnect'); CAL.state = 'disconnected'; CAL.cache = {}; render(); } catch (er) { alert(er.message); } }
 });
@@ -719,6 +721,7 @@ function start(session) {
   if (D.astral?.profile) loadAstral();
   calFn('status').then(j => { if (!j.connected) { CAL.state = 'disconnected'; render(); } }).catch(() => { });
 }
+(() => { const u = new URL(location.href), a = u.searchParams.get('agenda'); if (!a) return; notice = { ok: a === 'ok', m: u.searchParams.get('m') || (a === 'ok' ? 'Google Agenda conectado!' : 'Não foi possível conectar a agenda.') }; u.searchParams.delete('agenda'); u.searchParams.delete('m'); history.replaceState(null, '', u.pathname + u.search + u.hash); })();
 sb.auth.getSession().then(({ data }) => start(data.session));
 sb.auth.onAuthStateChange((_e, s) => start(s));
 setInterval(() => { if (user && view === 'dia' && ref === addDays(today(), -1)) { ref = today(); render(); } }, 60000);
