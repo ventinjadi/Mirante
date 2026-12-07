@@ -737,7 +737,7 @@ function viewDia() {
   ${agendaCard(d, d)}${safe(todoistCard, 'dia', d, d, 's4')}${quickDia(d)}
   ${safe(bolsoCard_, d, 's8')}${safe(lastPostCard, d, 's4 tall')}${safe(acervoCard, d, 's8')}
   ${safe(camarimCard, d, 's6')}${safe(estanteCard, d, 's6')}
-  ${safe(ritmoCard, d, 's6')}${safe(fichTasksCard, d, 's6')}</div>`;
+  ${safe(fichTasksCard, d, 's12')}</div>`;
 }
 
 
