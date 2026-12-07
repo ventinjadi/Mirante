@@ -130,6 +130,7 @@ const LOAD = {
   emo: () => all('emotion_entries', 'date,period,family,group_name,specific,energy,stress', q => q.gte('date', addDays(today(), -60))),
   well: () => all('daily_wellbeing', 'date,details', q => q.gte('date', addDays(today(), -60))),
   discos: () => all('discos_albums', 'id,title,artist,release_year,cover_url,itunes_cover_url,listening_url,spotify_url,youtube_url,status', q => q.eq('status', 'quero_ouvir')),
+  temporadas: async () => { const r = await fetch(GH + 'Podio/temporadas.json', { cache: 'no-cache' }); if (!r.ok) throw Error('Pódio indisponível'); return r.json(); },
   curadoria: async () => { const r = await fetch(GH + 'Podio/curadoria.json', { cache: 'no-cache' }); if (!r.ok) throw Error('Pódio indisponível'); return r.json(); }
 };
 const cacheKey = () => 'mirante-cache-v1:' + user.id;
@@ -780,11 +781,20 @@ function ringSemana(a, b) {
 function podioCard(a, b) {
   const C = D.curadoria, S = D.podio;
   if (!C && !S) return card('podio', errOf('curadoria', 'podio') || empty('Carregando…'), { span: 's7' });
+  const marks = S?.marks || {}, nrm = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const m = new Map([...(C?.events || []), ...(S?.events || [])].map(x => [x.id, x]));
-  const ev = [...m.values()].filter(x => !x.deleted && x.date >= a && x.date <= b).sort((x, y) => (y.priority || 0) - (x.priority || 0) || x.date.localeCompare(y.date) || String(x.time || '').localeCompare(String(y.time || '')));
-  const top = ev.slice(0, 7).sort((x, y) => x.date.localeCompare(y.date) || String(x.time || '').localeCompare(String(y.time || '')));
-  const sumy = C?.weekStart === a && C.summary ? `<p style="margin:0 0 10px;font-size:14px">${esc(C.summary)}</p>` : '';
-  return card('podio', sumy + (top.length ? `<div class="list">${top.map(e => `<div class="li"><span class="dot" style="background:${e.priority >= 3 ? '#d77a4a' : '#d63b3b'}"></span><span class="t"><b>${esc(e.title)}</b><small>${esc([e.comp || e.sport, e.result || e.watch].filter(Boolean).join(' · '))}</small></span><span class="r">${esc(brDay(e.date))}<br>${esc(e.time || '')}</span></div>`).join('')}</div>${ev.length > top.length ? `<p class="muted" style="font-size:13px">+ ${ev.length - top.length} evento(s) na semana</p>` : ''}` : empty('Nenhum evento curado para esta semana.')), { span: 's7', title: 'Pódio · destaques da semana' });
+  const picked = k => !!(marks[k]?.want || marks[k]?.todoist);
+  const ev = [...m.values()].filter(x => !x.deleted && x.date >= a && x.date <= b && picked(x.id)).map(x => ({ ...x, td: marks[x.id]?.todoist }));
+  for (const [k, v] of Object.entries(marks)) {
+    if (!k.startsWith('tk:') || !(v?.want || v?.todoist)) continue;
+    const parts = k.slice(3).split('|'), date = parts[2] || '', opening = parts[0].startsWith('abertura:'), sport = parts[0].replace(/^abertura:/, '');
+    if (!(date >= a && date <= b)) continue;
+    const hit = [...m.values()].find(x => nrm(x.title) === nrm(parts[1]) && (x.date === date || x.start === date)) || (D.temporadas?.entries || []).find(x => nrm(x.title) === parts[1] && nrm(x.sport) === sport);
+    ev.push(hit ? { title: hit.title, sport: hit.sport, comp: hit.comp, watch: hit.watch, time: hit.time, date, td: v.todoist, opening } : { title: parts[1].replace(/(^|\s)\S/g, c => c.toUpperCase()), sport: sport.replace(/(^|\s)\S/g, c => c.toUpperCase()), date, td: v.todoist, opening });
+  }
+  ev.sort((x, y) => x.date.localeCompare(y.date) || String(x.time || '').localeCompare(String(y.time || '')));
+  const body = ev.length ? `<div class="list">${ev.map(e => `<div class="li"><span class="dot" style="background:${e.td ? '#d63b3b' : '#d77a4a'}"></span><span class="t"><b>${e.opening ? 'Abertura: ' : ''}${esc(e.title)}</b><small>${esc([e.comp || e.sport, e.result || e.watch].filter(Boolean).join(' · '))}${e.td ? ' · no Todoist' : ''}</small></span><span class="r">${esc(brDay(e.date))}${e.time ? '<br>' + esc(e.time) : ''}</span></div>`).join('')}</div>` : empty('Nada marcado para ver nesta semana. No Pódio, marque "quero ver" ou adicione ao Todoist.');
+  return card('podio', body, { span: 's7', title: 'Pódio · o que vou ver' });
 }
 let vitBusy = false;
 function vitrolaCard(a) {
