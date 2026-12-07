@@ -627,18 +627,24 @@ function acervoCard(d, span = 's4') {
 }
 
 function acervoWeekCard(a, span = 's4') {
-  const S = D.acervo, T = 'Acervo · metas da semana'; if (!S) return card('acervo', errOf('acervo') || empty('Carregando…'), { span, title: T });
+  const S = D.acervo, T = 'Acervo · e-mails da semana'; if (!S) return card('acervo', errOf('acervo') || empty('Carregando…'), { span, title: T });
   const days = Array.from({ length: 7 }, (_, i) => addDays(a, i)), t0 = today();
   const old = k => S.backlog?.start && k >= S.backlog.start ? Number(S.backlog.days?.[k] || 0) : Number(S.entries?.[k] || 0);
   const keys = [...new Set([...Object.keys(S.entries || {}), ...Object.keys(S.backlog?.days || {})])];
   const wk = sum(keys.filter(k => k >= a && k <= days[6]).map(old)), goal = num(S.goal) || 0, hit = goal && wk >= goal;
+  const daysLeft = days.filter(d => d >= t0).length, perDay = goal && !hit && daysLeft ? Math.ceil((goal - wk) / daysLeft) : 0;
   let zer = 0, past = 0;
-  const dots = days.map(d => { if (d > t0) return `<i class="fut" title="${esc(brDay(d))}"></i>`; past++; const x = acervoDay(S, d); if (!x) return `<i class="nd" title="${esc(brDay(d))} · sem triagem registrada"></i>`; const pend = Math.max(0, num(x.received) - num(x.treated)); if (!pend) zer++; return `<i class="${pend ? 'low' : 'ok'}" title="${esc(brDay(d))} · ${pend ? pend + ' sem triar' : 'caixa zerada'}"></i>`; }).join('');
-  const box = (ok, title, sub) => `<div class="aw-goal ${ok ? 'ok' : ''}"><span class="aw-ic">${ok ? '✓' : '…'}</span><span><b>${title}</b><small>${sub}</small></span></div>`;
-  const body = (goal ? box(hit, hit ? 'Meta de antigos batida' : 'Meta de antigos', `${fmt(wk)} de ${fmt(goal)} e-mails antigos${hit ? '' : ' · faltam ' + fmt(goal - wk)}`) : '')
-    + box(past && zer === past, zer === past && past ? 'Caixa zerada todo dia' : 'Caixa zerada', `${zer} de ${past} dia(s) com tudo triado`)
-    + `<div class="wd-row wd-head" style="grid-template-columns:1fr"><span class="wd-dots">${days.map(d => `<b class="${d === t0 ? 'today' : ''}">${SEM[pd(d).getDay()].slice(0, 1).toUpperCase()}</b>`).join('')}</span></div><div class="wd-row" style="grid-template-columns:1fr;--c:#4f8a5f"><span class="wd-dots">${dots}</span></div>`;
-  return card('acervo', body, { span, title: T });
+  const cells = days.map(d => {
+    const lab = `<small>${SEM[pd(d).getDay()].slice(0, 3)}</small>`;
+    if (d > t0) return `<div class="ac-day fut">${lab}<span>·</span></div>`;
+    past++; const x = acervoDay(S, d);
+    if (!x) return `<div class="ac-day nd" title="${esc(brDay(d))}: sem registro">${lab}<span>—</span></div>`;
+    const pend = Math.max(0, num(x.received) - num(x.treated)); if (!pend) zer++;
+    return pend ? `<div class="ac-day bad" title="${esc(brDay(d))}: ${pend} e-mail(s) ficaram sem triar">${lab}<span>${pend}</span></div>` : `<div class="ac-day ok" title="${esc(brDay(d))}: caixa zerada">${lab}<span>✓</span></div>`;
+  }).join('');
+  const oldH = goal ? `<div class="ac-blk"><div class="ac-h"><b>🗂️ Limpar e-mails antigos</b>${hit ? '<span class="tag ok">Meta batida ✓</span>' : ''}</div><div class="ac-big"><b>${fmt(wk)}</b> de ${fmt(goal)} nesta semana</div>${bar(pct(wk, goal), '#4f8a5f')}<small class="muted">${hit ? 'Você já limpou tudo o que tinha planejado para a semana.' : `Faltam ${fmt(goal - wk)}${perDay ? ` · cerca de ${fmt(perDay)} por dia até domingo` : ''}.`}</small></div>` : '';
+  const boxH = `<div class="ac-blk"><div class="ac-h"><b>📥 Zerar a caixa de entrada</b>${past && zer === past ? '<span class="tag ok">Todo dia ✓</span>' : ''}</div><div class="ac-days">${cells}</div><small class="muted">✓ = triou tudo que chegou · número = e-mails que ficaram sem triar. Zerou em ${zer} de ${past} dia(s).</small></div>`;
+  return card('acervo', oldH + boxH, { span, title: T });
 }
 function weekBars(a, vals, fmtv, color) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(a, i)), mx = Math.max(1, ...vals.map(v => v || 0));
