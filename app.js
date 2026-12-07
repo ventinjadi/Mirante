@@ -485,6 +485,30 @@ async function acervoLive(force) {
   } catch (e) { ACV.err = e.message; }
   ACV.t = Date.now(); ACV.busy = false; render();
 }
+const INBOX = { cache: {}, busy: {}, open: false };
+async function inboxLoad(d, force) {
+  const c = INBOX.cache[d];
+  if (INBOX.busy[d] || (!force && c && Date.now() - c.t < 5 * 60000)) return;
+  INBOX.busy[d] = true;
+  try {
+    const { data } = await sb.auth.getSession();
+    const r = await fetch(SB + '/functions/v1/mirante-gmail', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + data?.session?.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'inbox', day: d }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Error(j.error || 'Falha ao ler o Gmail');
+    INBOX.cache[d] = { t: Date.now(), list: j.messages || [], more: j.more || 0 };
+  } catch (e) { INBOX.cache[d] = { t: Date.now(), err: e.message, list: c?.list }; }
+  INBOX.busy[d] = false; render();
+}
+function inboxHtml(d) {
+  const c = INBOX.cache[d];
+  if (!c) { inboxLoad(d); return empty('Lendo sua caixa de entrada…'); }
+  if (Date.now() - c.t > 5 * 60000) inboxLoad(d);
+  if (!c.list) return `<div class="err">${esc(c.err || 'Não consegui ler o Gmail.')}</div>`;
+  if (!c.list.length) return empty(d === today() ? 'Nenhum e-mail chegou hoje.' : 'Nenhum e-mail neste dia.');
+  const tone = { 'na caixa': 'warn', 'arquivado': 'ok', 'excluído': 'ok', 'marcado': 'ok' };
+  const shown = INBOX.open ? c.list : c.list.slice(0, 6);
+  return `<div class="list inbox">${shown.map(m => `<a class="li" href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(m.thread)}" target="_blank" rel="noopener"><span class="dot" style="background:${m.unread ? 'var(--sage)' : 'transparent'};border:1px solid ${m.unread ? 'var(--sage)' : 'var(--line)'}"></span><span class="t"><b style="font-weight:${m.unread ? 700 : 500}">${esc(m.from)}</b><small class="subj">${esc(m.subject)}</small></span><span class="r">${timeOf(m.at)}<br><span class="tag ${tone[m.status] || ''}" style="margin:2px 0 0">${esc(m.status)}</span></span></a>`).join('')}</div>${c.list.length > 6 ? `<button class="ghost" data-act="inbox-toggle" style="padding:6px 0;color:var(--sage);font-size:13px">${INBOX.open ? 'Mostrar menos' : 'Ver todos os ' + c.list.length + (c.more ? '+' : '')}</button>` : ''}`;
+}
 function acervoDay(S, k) {
   const v = ACV.daily?.[k], saved = S?.daily?.[k];
   if (!v) return saved || null;
@@ -504,7 +528,7 @@ function acervoCard(d, span = 's4') {
   const live = ACV.daily?.[d] ? 'agora há pouco' : day?.syncedAt ? 'às ' + timeOf(day.syncedAt) : '';
   const head = day ? `<div class="acv"><div class="acv-big ${pendDay ? 'warn' : 'ok'}"><b>${fmt(pendDay)}</b><span>${pendDay ? 'falta' + (pendDay === 1 ? '' : 'm') + ' triar' : 'tudo triado ✓'}</span></div><div class="kv" style="margin:0;flex:1"><div><small>Recebidos ${d === today() ? 'hoje' : 'no dia'}</small><b>${fmt(day.received)}</b></div><div><small>Tratados</small><b>${fmt(day.treated)}</b></div></div></div>${bar(pct(num(day.treated), num(day.received) || 1))}<small class="muted">${num(day.received) ? Math.round(pct(num(day.treated), num(day.received))) + '% tratados' : 'Nenhum e-mail novo'}${live ? ' · Gmail consultado ' + live : ''}</small>`
     : (ACV.busy ? empty('Consultando o Gmail…') : empty(ACV.err ? 'Não consegui consultar o Gmail: ' + ACV.err : 'Sem triagem registrada neste dia.'));
-  return card('acervo', `${head}${before ? `<p style="margin:10px 0 0;font-size:13.5px"><span class="tag warn">${fmt(before)} sem triar</span> nos 7 dias anteriores</p>` : ''}
+  return card('acervo', `<div class="agday" style="margin-top:0">Caixa de entrada · ${d === today() ? 'chegou hoje' : esc(brDay(d))}</div>${inboxHtml(d)}<div class="agday" style="margin-top:14px">Triagem</div>${head}${before ? `<p style="margin:10px 0 0;font-size:13.5px"><span class="tag warn">${fmt(before)} sem triar</span> nos 7 dias anteriores</p>` : ''}
   <div style="margin-top:12px"><small>E-mails antigos nesta semana</small>${bar(pct(wk, S.goal))}<small>${fmt(wk)} de ${fmt(S.goal)} da meta semanal</small></div>
   <div style="margin-top:10px"><small>Acervo antigo</small>${bar(pct(tr, tot))}<small>${fmt(tr)} de ${fmt(tot)} e-mails tratados</small></div>`, { span });
 }
@@ -1002,6 +1026,7 @@ document.addEventListener('click', async e => {
   if (act === 'cal-connect') connectCal();
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();
+  if (act === 'inbox-toggle') { INBOX.open = !INBOX.open; render(); }
   if (act === 'pin-swap') swapPin(a.dataset.day, a.dataset.cur);
   if (act === 'spend') spendForm(a.dataset.cat);
   if (act === 'spend-undo') { const id = notice?.undoSpend; notice = null; undoSpend(id); }
@@ -1016,7 +1041,7 @@ document.addEventListener('click', async e => {
 $('prev').onclick = () => { ref = shiftRef(view, ref, -1); render(); };
 $('next').onclick = () => { ref = shiftRef(view, ref, 1); render(); };
 $('todayBtn').onclick = () => { ref = today(); render(); };
-$('reload').onclick = () => { CAL.cache = {}; ACV.t = 0; loadAll(); };
+$('reload').onclick = () => { CAL.cache = {}; ACV.t = 0; INBOX.cache = {}; loadAll(); };
 $('logout').onclick = async () => { await sb.auth.signOut(); try { localStorage.removeItem(cacheKey()); } catch { } location.reload(); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && Date.now() - (loadedAt || 0) > 2 * 60000) { if (ref < today() && view === 'dia') ref = today(); CAL.cache = {}; loadAll(); } });
 
