@@ -695,7 +695,7 @@ function viewDia() {
   ${safe(acervoCard, d, 's8')}${safe(lastPostCard, d, 's4 tall')}${agendaCard(d, d)}${safe(camarimCard, d)}
   ${safe(ringDia, d)}${safe(leituraTile, d)}${safe(estudoTile, d)}
   ${safe(menuCard, d, 's4')}${safe(degrauCard, d)}${safe(ritmoCard, d)}
-  ${safe(fichTasksCard, d, 's6')}${safe(estanteCard, d, 's6')}</div>`;
+  ${safe(fichTasksCard, d, 's4')}${safe(todoistCard, 'dia', d, d, 's4')}${safe(estanteCard, d, 's4')}</div>`;
 }
 
 
@@ -815,6 +815,7 @@ function viewSemana() {
   const [a, b] = rangeOf('semana', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
   ${agendaCard(a, b, { span: 's5', picker: true })}${safe(podioCard, a, b)}
+  ${safe(todoistCard, 'semana', a, b, 's12')}
   ${safe(vitrolaCard, a)}${safe(etiquetaCard)}${safe(postalCard, a, b)}
   ${safe(grifoCard, a)}${prosaDivaCard(a, b)}
   ${safe(ensaioCard, a, b)}${safe(pulsoCard, a)}${safe(pautaCard, r)}
@@ -931,6 +932,7 @@ function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroLongo, 'mes', a, b)}${safe(ringLongo, 'mes')}
   ${agendaCard(a, b, { span: 's5' })}${safe(piaoCard, piaoKey('mes', ref))}
+  ${safe(todoistCard, 'mes', a, b, 's12')}
   ${safe(penduloCard, a, b)}${safe(pipocaCard, a, b)}${safe(maratonaCard, a, b)}
   ${safe(garimpoCard, a, b)}${safe(pautaCard, r, 's6')}</div>`;
 }
@@ -940,7 +942,7 @@ function viewLongo(v) {
   if (v === 'trimestre') extra = safe(cultivoCard, a, b);
   if (v === 'ano') extra = safe(maratonaCard, a, b) + safe(postalCard, a, b) + safe(acervoAno);
   return `<div class="grid">${safe(heroLongo, v, a, b)}${safe(ringLongo, v)}
-  ${agendaCard(a, b, { span: 's5' })}${safe(piaoCard, piaoKey(v, ref))}${extra}</div>`;
+  ${agendaCard(a, b, { span: 's5' })}${safe(piaoCard, piaoKey(v, ref))}${safe(todoistCard, v, a, b, 's12')}${extra}</div>`;
 }
 function acervoAno() { return acervoCard(refIn(...rangeOf('ano', ref))); }
 function viewApps() {
@@ -1132,6 +1134,78 @@ async function undoSpend(id) {
   catch (e) { flash({ ok: false, m: 'Não consegui desfazer: ' + e.message }); }
 }
 
+/* ---------- Todoist: projeto "Meu planejamento" ---------- */
+const TD = { state: 'unknown', data: null, t: 0, busy: false, err: '' };
+async function tdCall(body) {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(SB + '/functions/v1/mirante-todoist', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + data?.session?.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) { const e = Error(j.error || 'Falha no Todoist'); e.code = j.code; throw e; } return j;
+}
+async function tdLoad(force) {
+  if (TD.busy || TD.state === 'disconnected' || (!force && TD.data && Date.now() - TD.t < 5 * 60000)) return;
+  TD.busy = true;
+  try { TD.data = await tdCall({ action: 'data' }); TD.state = 'ok'; TD.err = ''; try { localStorage.setItem('mirante-td:' + user.id, JSON.stringify(TD.data)); } catch { } }
+  catch (e) { if (e.code === 'connect') TD.state = 'disconnected'; else { TD.state = 'error'; TD.err = e.message; } }
+  TD.t = Date.now(); TD.busy = false; render();
+}
+const tdNorm = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+function tdProject(v, r) {
+  const P = TD.data?.projects || [], kids = id => P.filter(p => p.parent === id);
+  const y = r.slice(0, 4), m = +r.slice(5, 7), sN = m <= 6 ? 1 : 2, qN = Math.floor((m - 1) / 3) + 1;
+  const year = kids(TD.data?.root).find(p => tdNorm(p.name) === y); if (!year || v === 'ano') return year;
+  const sem = kids(year.id).find(p => new RegExp('^' + sN + '\\s*[ºo°]?\\s*semestre').test(tdNorm(p.name))); if (!sem || v === 'semestre') return sem;
+  const under = P.filter(p => { let x = p; for (let i = 0; i < 4 && x; i++) { if (x.parent === sem.id) return true; x = P.find(q => q.id === x.parent); } return false; });
+  if (v === 'trimestre') return under.find(p => new RegExp('^' + qN + '\\s*[ºo°]?\\s*trimestre').test(tdNorm(p.name)));
+  return under.find(p => tdNorm(p.name) === tdNorm(MES[m - 1]));
+}
+const TD_PRI = { 4: '#d1453b', 3: '#eb8909', 2: '#246fe0', 1: '#b9a9a5' };
+function tdRow(t, d, showDue) {
+  const P = TD.data?.projects || [], proj = P.find(p => p.id === t.project)?.name || '';
+  const due = t.due?.date, late = due && due < today(), time = t.due?.datetime ? timeOf(t.due.datetime) : '';
+  const dueTxt = !due ? '' : due === today() ? 'hoje' + (time ? ' ' + time : '') : due === addDays(today(), 1) ? 'amanhã' : brDay(due);
+  return `<label class="task${t.parent ? ' sub' : ''}"><input type="checkbox" data-act="td-close" data-id="${esc(t.id)}" style="accent-color:${TD_PRI[t.priority] || TD_PRI[1]}"><span class="t"><b>${esc(t.content)}</b><small>${esc(proj)}${showDue && dueTxt ? ` · <span style="${late ? 'color:var(--roseI);font-weight:600' : ''}">${late ? 'atrasada · ' : ''}${esc(dueTxt)}</span>` : (!showDue && time ? ' · ' + time : '')}${t.due?.recurring ? ' · 🔁' : ''}${(t.labels || []).map(l => ' · @' + esc(l)).join('')}</small></span></label>`;
+}
+function todoistCard(v, a, b, span = 's4') {
+  const title = 'Planejamento · Todoist', href = 'https://app.todoist.com/app/project/' + (TD.data?.root || '');
+  const C = (h) => `<section class="card ${span}"><a class="hd" href="${esc(TD.data?.root ? href : 'https://app.todoist.com/')}" target="_blank" rel="noopener"><img src="${esc(TD_ICON)}" alt=""><h2>${title}</h2><span class="go">Abrir ↗</span></a>${h}</section>`;
+  if (TD.state === 'unknown' && !TD.data) { tdLoad(); return C(empty('Carregando o Todoist…')); }
+  if (TD.state === 'disconnected') return C(`<p class="muted" style="margin-top:0">Cole o seu token do Todoist para trazer as tarefas de <b>Meu planejamento</b>. Ele fica em <a href="https://app.todoist.com/app/settings/integrations/developer" target="_blank" rel="noopener" style="color:var(--sage)">Configurações › Integrações › Desenvolvedor</a>.</p><form class="dform" data-form="td-token"><input name="token" placeholder="Token de API do Todoist" autocomplete="off" required><div class="err" id="tdErr"></div><button class="primary" style="margin-top:8px">Conectar</button></form>`);
+  if (!TD.data) return C(`<div class="err">${esc(TD.err || 'Não consegui ler o Todoist.')}</div><button data-act="td-retry" style="margin-top:8px">Tentar de novo</button>`);
+  tdLoad();
+  const T = TD.data.tasks || [], ord = (x, y) => (x.due?.date || '9999').localeCompare(y.due?.date || '9999') || (y.priority - x.priority) || x.order - y.order;
+  let h = '';
+  if (v === 'dia') {
+    const list = T.filter(t => t.due?.date === a).sort(ord), late = T.filter(t => t.due?.date && t.due.date < a && a === today()).sort(ord);
+    h = (list.length ? `<div class="tasks">${list.map(t => tdRow(t, a, false)).join('')}</div>` : empty('Nenhuma tarefa do planejamento para este dia.')) + (late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.map(t => tdRow(t, a, true)).join('')}</div>` : '');
+  } else if (v === 'semana') {
+    const days = Array.from({ length: 7 }, (_, i) => addDays(a, i));
+    h = `<div class="tdweek">${days.map(d => { const l = T.filter(t => t.due?.date === d).sort(ord); return `<div class="tdday${d === today() ? ' today' : ''}"><div class="agday" style="margin:0 0 4px">${esc(brDay(d))}</div>${l.length ? `<div class="tasks">${l.map(t => tdRow(t, d, false)).join('')}</div>` : '<div class="muted" style="font-size:12.5px">—</div>'}</div>`; }).join('')}</div>`;
+    const nod = T.filter(t => !t.due && tdProject('mes', a)?.id === t.project);
+  } else {
+    const p = tdProject(v, refIn(a, b));
+    if (!p) h = empty('Não encontrei no Todoist o projeto deste período dentro de "Meu planejamento".');
+    else { const l = T.filter(t => t.project === p.id).sort(ord); h = `<div class="muted" style="font-size:12.5px;margin-bottom:6px">Projeto <b>${esc(p.name)}</b> · ${l.length} tarefa(s)</div>` + (l.length ? `<div class="tasks${l.length > 8 ? ' agscroll' : ''}">${l.map(t => tdRow(t, a, true)).join('')}</div>` : empty('Nenhuma tarefa neste projeto.')); }
+  }
+  return C(h);
+}
+const TD_ICON = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#e7ebe1"/><path d="M13 17l4 4 7-8M13 29l4 4 7-8" fill="none" stroke="#d63b3b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 18h8M28 30h8" stroke="#3b2220" stroke-width="3" stroke-linecap="round"/></svg>');
+async function tdClose(id) {
+  const t = TD.data?.tasks.find(x => x.id === id); if (!t) return;
+  TD.data.tasks = TD.data.tasks.filter(x => x.id !== id); render();
+  try { await tdCall({ action: 'close', id }); flash({ ok: true, m: 'Tarefa concluída no Todoist.', undoTd: t }); }
+  catch (e) { TD.data.tasks.push(t); flash({ ok: false, m: 'Não consegui concluir: ' + e.message }); }
+}
+async function tdReopen(t) {
+  try { await tdCall({ action: 'reopen', id: t.id }); TD.data.tasks.push(t); flash({ ok: true, m: 'Tarefa reaberta no Todoist.' }); }
+  catch (e) { flash({ ok: false, m: 'Não consegui reabrir: ' + e.message }); }
+}
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('[data-form="td-token"]'); if (!f) return; e.preventDefault();
+  const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Conectando…';
+  try { await tdCall({ action: 'save_token', token: f.token.value.trim() }); TD.state = 'unknown'; TD.data = null; await tdLoad(true); }
+  catch (er) { const x = f.querySelector('#tdErr'); if (x) x.textContent = er.message; btn.disabled = false; btn.textContent = 'Conectar'; }
+});
+
 /* ---------- render ---------- */
 function greet() {
   const h = new Date().getHours(), n = (D.astral?.profile?.name || user?.user_metadata?.full_name || '').split(' ')[0];
@@ -1150,7 +1224,7 @@ function render() {
   $('ctrl').style.visibility = view === 'apps' ? 'hidden' : '';
   $('range').textContent = view === 'apps' ? '' : rangeLabel(view, ref);
   const y = scrollY;
-  $('notice').innerHTML = notice ? `<div class="notice ${notice.ok ? 'ok' : 'bad'}"><span>${esc(notice.m)}</span>${notice.undo ? `<button data-act="water-undo">Desfazer</button>` : ''}${notice.undoSpend ? `<button data-act="spend-undo">Desfazer</button>` : ''}<button class="ghost" data-act="notice-close" aria-label="Fechar">✕</button></div>` : '';
+  $('notice').innerHTML = notice ? `<div class="notice ${notice.ok ? 'ok' : 'bad'}"><span>${esc(notice.m)}</span>${notice.undo ? `<button data-act="water-undo">Desfazer</button>` : ''}${notice.undoSpend ? `<button data-act="spend-undo">Desfazer</button>` : ''}${notice.undoTd ? `<button data-act="td-undo">Desfazer</button>` : ''}<button class="ghost" data-act="notice-close" aria-label="Fechar">✕</button></div>` : '';
   $('view').innerHTML = view === 'dia' ? viewDia() : view === 'semana' ? viewSemana() : view === 'mes' ? viewMes() : view === 'apps' ? viewApps() : viewLongo(view);
   scrollTo(0, y);
 }
@@ -1163,6 +1237,9 @@ document.addEventListener('click', async e => {
   if (act === 'cal-connect') connectCal();
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();
+  if (act === 'td-close') { e.preventDefault(); tdClose(a.dataset.id); }
+  if (act === 'td-undo') { const t = notice?.undoTd; notice = null; if (t) tdReopen(t); }
+  if (act === 'td-retry') { TD.state = 'unknown'; TD.data = null; tdLoad(true); }
   if (act === 'task') toggleTask(a.dataset.id, a.checked);
   if (act === 'ag-day') { AGSEL[a.dataset.week] = a.dataset.day; render(); }
   if (act === 'inbox-toggle') { INBOX.open = !INBOX.open; render(); }
@@ -1180,7 +1257,7 @@ document.addEventListener('click', async e => {
 $('prev').onclick = () => { ref = shiftRef(view, ref, -1); render(); };
 $('next').onclick = () => { ref = shiftRef(view, ref, 1); render(); };
 $('todayBtn').onclick = () => { ref = today(); render(); };
-$('reload').onclick = () => { CAL.cache = {}; ACV.t = 0; INBOX.cache = {}; loadAll(); };
+$('reload').onclick = () => { CAL.cache = {}; ACV.t = 0; INBOX.cache = {}; TD.t = 0; loadAll(); tdLoad(true); };
 $('logout').onclick = async () => { await sb.auth.signOut(); try { localStorage.removeItem(cacheKey()); } catch { } location.reload(); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && Date.now() - (loadedAt || 0) > 2 * 60000) { if (ref < today() && view === 'dia') ref = today(); CAL.cache = {}; loadAll(); } });
 
@@ -1196,7 +1273,7 @@ function start(session) {
   if (user?.id === u.id) return;
   user = u; $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   try { const v = localStorage.getItem('mirante-view'); if (v && (VIEWS.some(x => x[0] === v) || v === 'apps')) view = v; } catch { }
-  readCache(); render(); loadAll();
+  readCache(); try { TD.data = JSON.parse(localStorage.getItem('mirante-td:' + u.id) || 'null'); } catch { } render(); loadAll();
   if (D.astral?.profile) loadAstral();
   calFn('status').then(j => { if (!j.connected) { CAL.state = 'disconnected'; render(); } }).catch(() => { });
 }
