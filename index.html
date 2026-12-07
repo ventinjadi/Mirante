@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="19">
+<meta name="mirante-version" content="20">
 <meta name="theme-color" content="#fff8f0">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -109,6 +109,7 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .acv{display:flex;gap:12px;align-items:stretch}.acv-big{border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;min-width:110px}.acv-big b{font-size:30px;line-height:1}.acv-big span{font-size:12.5px;margin-top:4px}.acv-big.warn{background:var(--rose);color:var(--roseI)}.acv-big.ok{background:var(--mint);color:#94680c}
 .looks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.look .lookph{position:relative;border-radius:14px;overflow:hidden;background:var(--sage3);aspect-ratio:3/4;display:grid}.look.big .lookph{aspect-ratio:auto;height:260px}.lookph img{width:100%;height:100%;object-fit:cover;display:block;grid-area:1/1}.lookph.collage{grid-template-columns:1fr 1fr;gap:2px}.lookph.collage img{grid-area:auto}.lookempty{display:none;grid-area:1/1;place-self:center;font-size:40px}.lookph.nophoto .lookempty{display:block}.lookph.nophoto img{display:none}.lookinfo{padding:8px 2px 0}.lookinfo b{display:block;font-size:14px}.lookinfo small{color:var(--muted);font-size:12px}
 .inbox .subj{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.inbox .t{min-width:0}
+.agscroll{max-height:300px;overflow-y:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:#f0b9ab transparent;position:relative}.agscroll::-webkit-scrollbar{width:6px}.agscroll::-webkit-scrollbar-thumb{background:#f0b9ab;border-radius:9px}.agscroll .agday{position:sticky;top:0;background:#fff;padding:4px 0;z-index:1}
 .stack{display:flex;flex-direction:column;gap:10px;min-height:128px}.tile.half{flex:1;min-height:0;flex-direction:row;align-items:center;gap:10px;padding:10px 12px}.tile.half .ic{margin:0;flex:none;width:30px;height:30px}.tile.half .ic img{width:20px;height:20px}.tile.half .v{font-size:18px;display:block;line-height:1.15;white-space:nowrap}.tile.half .v small{font-size:12px;font-weight:600}.tile.half .l{font-size:11.5px;display:block;line-height:1.3}.tile.half .hr{margin-left:auto;font-size:11.5px;color:#806660;align-self:flex-end;white-space:nowrap}.t-mint{background:var(--mint)}
 .solo{display:flex}.solo .tile{flex:1;min-height:150px}
 .tile .ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#fff9;margin-bottom:8px}
@@ -228,6 +229,6 @@ dialog#dlg{border:0;border-radius:20px;padding:22px;width:min(440px,calc(100% - 
  <dialog id="dlg"></dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

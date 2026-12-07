@@ -311,6 +311,16 @@ function piaoGoals(period) {
 }
 
 /* ===================== cartões ===================== */
+/* rola a agenda até o próximo compromisso (só na primeira vez de cada período) */
+let agScrolled = '';
+function scrollAgenda() {
+  const box = document.querySelector('.agscroll'), key = view + ref;
+  if (!box || agScrolled === key || !box.querySelector('.ev')) return;
+  agScrolled = key;
+  const t = today(), next = box.querySelector('.ev:not(.past)'), heads = [...box.querySelectorAll('.agday[data-day]')].find(h => h.dataset.day >= t);
+  const target = view === 'dia' ? next : heads;
+  if (target) box.scrollTop = Math.max(0, target.offsetTop - box.offsetTop - 6);
+}
 function agendaCard(a, b, o = {}) {
   const k = a + '|' + b, c = CAL.cache[k];
   if (CAL.state !== 'disconnected' && !c) loadCal(a, b);
@@ -322,10 +332,10 @@ function agendaCard(a, b, o = {}) {
   else {
     const now = Date.now(), byDay = {};
     c.list.forEach(e => { let d = e.allDay ? e.start : ymd(new Date(e.start)); if (d < a) d = a; (byDay[d] ||= []).push(e); });
-    const days = Object.keys(byDay).sort(), max = o.max || 40; let shown = 0, html = '';
+    const days = Object.keys(byDay).sort(), max = o.max || 200; let shown = 0, html = '';
     for (const d of days) {
       if (shown >= max) break;
-      if (a !== b) html += `<div class="agday">${d === today() ? 'Hoje · ' : ''}${esc(brDay(d))}</div>`;
+      if (a !== b) html += `<div class="agday" data-day="${d}">${d === today() ? 'Hoje · ' : ''}${esc(brDay(d))}</div>`;
       for (const e of byDay[d]) {
         if (shown++ >= max) break;
         const past = !e.allDay && new Date(e.end) < now, href = safeUrl(e.link) || APPS.agenda.url;
@@ -335,7 +345,8 @@ function agendaCard(a, b, o = {}) {
     const total = c.list.length;
     body = (html || empty(a === b ? 'Nenhum compromisso neste dia.' : 'Nenhum compromisso neste período.')) + (total > max ? `<p class="muted" style="font-size:13px">+ ${total - max} compromisso(s) no período.</p>` : '') + (c.warn?.length ? `<p class="err">${esc(c.warn.join('; '))}</p>` : '');
   }
-  return card('agenda', `<div class="list">${body}</div>`, { span: o.span || 's4', title: o.title || 'Agenda' });
+  setTimeout(scrollAgenda, 0);
+  return card('agenda', `<div class="list agscroll">${body}</div>`, { span: o.span || 's4', title: o.title || 'Agenda' });
 }
 
 /* ---------- DIA ---------- */
@@ -793,7 +804,7 @@ function cultivoCard(a, b) {
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroLongo, 'mes', a, b)}${safe(ringLongo, 'mes')}
-  ${agendaCard(a, b, { span: 's5', max: 30 })}${safe(piaoCard, piaoKey('mes', ref))}
+  ${agendaCard(a, b, { span: 's5' })}${safe(piaoCard, piaoKey('mes', ref))}
   ${safe(penduloCard, a, b)}${safe(pipocaCard, a, b)}${safe(maratonaCard, a, b)}
   ${safe(garimpoCard, a, b)}${safe(pautaCard, r, 's6')}</div>`;
 }
@@ -803,7 +814,7 @@ function viewLongo(v) {
   if (v === 'trimestre') extra = safe(cultivoCard, a, b);
   if (v === 'ano') extra = safe(maratonaCard, a, b) + safe(postalCard, a, b) + safe(acervoAno);
   return `<div class="grid">${safe(heroLongo, v, a, b)}${safe(ringLongo, v)}
-  ${agendaCard(a, b, { span: 's5', max: 40 })}${safe(piaoCard, piaoKey(v, ref))}${extra}</div>`;
+  ${agendaCard(a, b, { span: 's5' })}${safe(piaoCard, piaoKey(v, ref))}${extra}</div>`;
 }
 function acervoAno() { return acervoCard(refIn(...rangeOf('ano', ref))); }
 function viewApps() {
