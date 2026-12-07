@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="3">
+<meta name="mirante-version" content="4">
 <meta name="theme-color" content="#eef1ea">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -131,8 +131,10 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 /* covers */
 .cover{display:flex;gap:14px;align-items:center;text-decoration:none}
 .cover img{width:96px;height:96px;border-radius:12px;object-fit:cover;background:var(--sage3);flex:none}
+.pin{display:block;border-radius:14px;overflow:hidden;background:var(--sage3)}.pin img{display:block;width:100%;max-height:520px;object-fit:contain}
 .quote2{font-family:var(--serif);font-size:16px;line-height:1.4;padding:10px 0;border-top:1px solid var(--line)}
-.quote2:first-child,.hd+.quote2{border-top:0;padding-top:0}
+.quote2:first-child,.hd+.pin{display:block;border-radius:14px;overflow:hidden;background:var(--sage3)}.pin img{display:block;width:100%;max-height:520px;object-fit:contain}
+.quote2{border-top:0;padding-top:0}
 .quote2 small{display:block;font-family:system-ui,sans-serif;font-size:12.5px;margin-top:4px}
 .cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:12px}
@@ -199,6 +201,6 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
  <nav class="mtabs" id="mtabs"></nav>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

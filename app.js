@@ -80,6 +80,7 @@ const APPS = {
   prosa: app('Prosa', 'Prosa', 'icon.svg'), diva: app('Divã', 'Diva', 'icon.svg'), ensaio: app('Ensaio', 'Ensaio', 'icon.svg'),
   pauta: app('Pauta', 'Pauta', 'icon.svg'), sequencia: app('Sequência', 'Sequencia', 'icon.svg'), pendulo: app('Pêndulo', 'Ciclos', 'icon.svg?v=pendulo2'),
   pipoca: app('Pipoca', 'Pipoca', 'icon.svg'), maratona: app('Maratona', 'Maratona', 'icon.svg'), garimpo: app('Garimpo', 'Garimpo', 'icon.svg?v=diamante5'),
+  pinterest: { n: 'Frase do dia', url: 'https://br.pinterest.com/ventinjadi/frases/', icon: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#e7ebe1"/><path d="M14 30c0-9 6-15 11-15 6 0 9 4 9 9 0 6-4 10-8 10-2 0-4-1-4-3l-2 9" fill="none" stroke="#b85f73" stroke-width="3.2" stroke-linecap="round"/></svg>') },
   cultivo: app('Cultivo', 'Cultivo', 'icons/icon-192.png'), piao: app('Pião', 'Piao', 'icon.svg'), bolso: app('Bolso', 'Bolso', 'icon.svg'),
   ritual: app('Ritual', 'Ritual', 'icon.svg'), cuidado: app('Cuidado', 'cuidado', 'icon.svg'), ninho: app('Ninho', 'Ninho', 'icon.svg')
 };
@@ -109,7 +110,7 @@ const LOAD = {
   bolso: () => one('bolso_state', 'data'), menu: () => one('menu_state', 'data'), etiqueta: () => one('etiqueta_state', 'data'),
   postal: () => one('postal_state', 'payload'), pauta: () => one('pauta_state', 'data'), acervo: () => one('acervo_state', 'data'),
   degrau: () => one('degrau_state', 'data'), cultivo: () => one('cultivo_data', 'data'), podio: () => one('podio_state', 'data'),
-  astral: () => one('astral_state', 'data'),
+  astral: () => one('astral_state', 'data'), mirante: () => one('mirante_state', 'data'),
   gota: () => all('gota_items', 'id,kind,payload'),
   pausa: () => all('pausa_entries', 'payload'),
   lume: () => all('lume_items', 'id,kind,payload', q => q.in('kind', ['book', 'plan', 'reading'])),
@@ -133,6 +134,7 @@ async function loadAll() {
   if (loading || !user) return; loading = true; status('Atualizando…');
   await Promise.all(Object.keys(LOAD).map(async k => { try { D[k] = await LOAD[k](); delete E[k]; } catch (e) { E[k] = e.message || 'erro'; } }));
   loading = false; loadedAt = Date.now(); writeCache(); render();
+  syncPins();
   const n = Object.keys(E).length;
   status('Atualizado às ' + timeOf(new Date(loadedAt).toISOString()) + (n ? ' · ' + n + ' app(s) com erro' : ''));
 }
@@ -389,8 +391,8 @@ function quickDia() {
   return `<section class="card s4"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
 }
 const PERIOD = { morning: 'Manhã', afternoon: 'Tarde', night: 'Noite', daily: 'Dia' };
-function mareCard(d) {
-  if (D.emo == null && D.well == null) return card('mare', errOf('emo', 'well') || empty('Carregando…'));
+function mareCard(d, span = 's4') {
+  if (D.emo == null && D.well == null) return card('mare', errOf('emo', 'well') || empty('Carregando…'), { span });
   const es = (D.emo || []).filter(e => e.date === d), w = (D.well || []).find(x => x.date === d)?.details;
   let h = '';
   if (es.length) {
@@ -399,16 +401,16 @@ function mareCard(d) {
     if (en.length || st.length) h += `<div class="kv">${en.length ? `<div><small>Energia média</small><b>${fmt(sum(en) / en.length, 1)}</b></div>` : ''}${st.length ? `<div><small>Estresse médio</small><b>${fmt(sum(st) / st.length, 1)}</b></div>` : ''}</div>`;
   } else h += empty('Nenhuma emoção registrada hoje.');
   if (w) { const t = []; if (w.anxiety?.occurred === true) t.push('<span class="tag warn">Ansiedade registrada</span>'); if (w.anxiety?.occurred === false) t.push('<span class="tag ok">Sem ansiedade</span>'); const c = (w.conflict?.events || []).length; if (c) t.push(`<span class="tag bad">${c} conflito(s)</span>`); else if (w.conflict?.occurred === false) t.push('<span class="tag ok">Sem conflitos</span>'); if (t.length) h += `<div style="margin-top:10px">${t.join('')}</div>`; }
-  return card('mare', h);
+  return card('mare', h, { span });
 }
-function menuCard(d) {
-  if (!D.menu) return card('menu', errOf('menu') || empty('Carregando…'));
+function menuCard(d, span = 's4') {
+  if (!D.menu) return card('menu', errOf('menu') || empty('Carregando…'), { span });
   const it = menuItems(d), n = nutrition(d);
-  if (!it.length) return card('menu', empty('Nada planejado ou registrado para hoje.'));
+  if (!it.length) return card('menu', empty('Nada planejado ou registrado para hoje.'), { span });
   const planned = sum(it.filter(i => i.plan && i.status !== 'skip').map(i => kcalOf(i.plan) || 0));
   const meals = [...new Set(it.map(i => i.meal))];
   const byMeal = meals.map(m => { const xs = it.filter(i => i.meal === m), done = xs.filter(i => ['done', 'extra'].includes(i.status)).length, pend = xs.filter(i => i.status === 'pending').length; return `<div class="li"><span class="dot" style="background:${pend ? '#d77a4a' : '#4f8a5f'}"></span><span class="t"><b>${esc(m)}</b><small>${xs.map(i => esc((i.actual || i.plan)?.name || '')).filter(Boolean).slice(0, 4).join(', ')}</small></span><span class="r">${pend ? pend + ' pendente(s)' : done + ' ✓'}</span></div>`; }).join('');
-  return card('menu', `<div class="kv"><div><small>Consumido</small><b>${fmt(n?.kcal)} kcal</b></div><div><small>Planejado</small><b>${fmt(planned)} kcal</b></div><div><small>Proteína</small><b>${fmt(n?.protein)} g</b></div></div><div class="list" style="margin-top:10px">${byMeal}</div>`);
+  return card('menu', `<div class="kv"><div><small>Consumido</small><b>${fmt(n?.kcal)} kcal</b></div><div><small>Planejado</small><b>${fmt(planned)} kcal</b></div><div><small>Proteína</small><b>${fmt(n?.protein)} g</b></div></div><div class="list" style="margin-top:10px">${byMeal}</div>`, { span });
 }
 function degrauCard(d) {
   const H = degrau(d); if (!H) return card('degrau', errOf('degrau') || empty('Carregando…'));
@@ -422,8 +424,8 @@ function ritmoCard(d) {
   const hv = R.hevy.map(h => `<div class="li"><span class="dot" style="background:#b0566a"></span><span class="t"><b>${esc(h.title || 'Treino')} · Hevy</b><small>${(h.exercises || []).length} exercício(s)</small></span></div>`).join('');
   return card('ritmo', `<div class="kv"><div><small>Passos</small><b>${fmt(R.steps)}</b></div><div><small>Calorias ativas</small><b>${fmt(R.active)}</b></div><div><small>Minutos</small><b>${fmt(R.minutes)}</b></div></div>${plan ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Plano do dia: ${esc(plan)}</p>` : ''}<div class="list" style="margin-top:8px">${acts + hv || empty('Nenhuma atividade registrada.')}</div>`);
 }
-function acervoCard(d) {
-  const S = D.acervo; if (!S) return card('acervo', errOf('acervo') || empty('Carregando…'));
+function acervoCard(d, span = 's4') {
+  const S = D.acervo; if (!S) return card('acervo', errOf('acervo') || empty('Carregando…'), { span });
   const day = S.daily?.[d], w0 = monday(d);
   const old = k => S.backlog?.start && k >= S.backlog.start ? Number(S.backlog.days?.[k] || 0) : Number(S.entries?.[k] || 0);
   const keys = [...new Set([...Object.keys(S.entries || {}), ...Object.keys(S.backlog?.days || {})])];
@@ -431,7 +433,7 @@ function acervoCard(d) {
   const ready = S.backlog?.phase === 'ready', tot = ready ? S.backlog.total : S.baseline, tr = ready ? S.backlog.treated : sum(keys.filter(k => k.startsWith(String(S.year))).map(old));
   return card('acervo', `${day ? `<div class="kv"><div><small>Recebidos hoje</small><b>${fmt(day.received)}</b></div><div><small>Tratados</small><b>${fmt(day.treated)}</b></div><div><small>Pendentes</small><b>${fmt(Math.max(0, day.received - day.treated))}</b></div></div>` : empty('Sem triagem registrada hoje.')}
   <div style="margin-top:12px"><small>E-mails antigos nesta semana</small>${bar(pct(wk, S.goal))}<small>${fmt(wk)} de ${fmt(S.goal)} da meta semanal</small></div>
-  <div style="margin-top:10px"><small>Acervo antigo</small>${bar(pct(tr, tot))}<small>${fmt(tr)} de ${fmt(tot)} e-mails tratados</small></div>`);
+  <div style="margin-top:10px"><small>Acervo antigo</small>${bar(pct(tr, tot))}<small>${fmt(tr)} de ${fmt(tot)} e-mails tratados</small></div>`, { span });
 }
 function fichCard(d, span = 's4') {
   if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span });
@@ -458,10 +460,12 @@ function estanteCard(d) {
 function viewDia() {
   const d = ref;
   return `<div class="grid">${safe(heroDia, d)}${safe(ringDia, d)}${safe(tilesDia, d)}${quickDia()}
-  ${agendaCard(d, d)}${safe(mareCard, d)}${safe(menuCard, d)}
+  ${agendaCard(d, d)}${safe(pinCard, d)}${safe(camarimCard, d)}
+  ${safe(mareCard, d, 's6')}${safe(menuCard, d, 's6')}
   ${safe(degrauCard, d)}${safe(ritmoCard, d)}${safe(estanteCard, d)}
-  ${safe(fichCard, d)}${safe(acervoCard, d)}${safe(camarimCard, d)}</div>`;
+  ${safe(fichCard, d, 's6')}${safe(acervoCard, d, 's6')}</div>`;
 }
+
 
 /* ---------- SEMANA ---------- */
 function grifoQuotes(a, b) { return rowsP(D.grifo).filter(q => q.text && q.marked >= a && q.marked <= b); }
@@ -665,6 +669,29 @@ function acervoAno() { return acervoCard(refIn(...rangeOf('ano', ref))); }
 function viewApps() {
   return `<div class="grid"><section class="card s12"><h2 style="margin-bottom:14px">Meus apps</h2><div class="apps">${Object.entries(APPS).filter(([k]) => k !== 'agenda').sort((x, y) => x[1].n.localeCompare(y[1].n)).map(([, A]) => `<a href="${A.url}" target="_blank" rel="noopener"><img src="${esc(A.icon)}" alt="" loading="lazy">${esc(A.n)}</a>`).join('')}</div></section>
   <section class="card s12"><h2 style="margin-bottom:8px">Google Agenda</h2><p class="muted" style="margin-top:0">${CAL.state === 'ok' ? 'Conectada ✓' : CAL.state === 'disconnected' ? 'Ainda não conectada.' : CAL.err ? esc(CAL.err) : 'Verificando…'}</p><div class="setrow"><button class="primary" data-act="cal-connect">${CAL.state === 'ok' ? 'Reconectar' : 'Conectar'}</button>${CAL.state === 'ok' ? '<button data-act="cal-disconnect">Desconectar</button>' : ''}</div></section></div>`;
+}
+
+/* ---------- Pinterest: imagem do dia ---------- */
+let pinsBusy = false;
+async function syncPins(force) {
+  const M = D.mirante || {}, last = Date.parse(M.pinsSyncedAt || 0);
+  if (pinsBusy || E.mirante || (!force && Date.now() - last < 12 * 3600000)) return;
+  pinsBusy = true;
+  try {
+    const { data } = await sb.auth.getSession();
+    const r = await fetch(SB + '/functions/v1/mirante-pins', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + data?.session?.access_token, 'Content-Type': 'application/json' }, body: '{}' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Error(j.error || 'Falha ao ler o Pinterest');
+    D.mirante = { ...(D.mirante || {}), pins: j.pins, pinsBoard: j.board, pinsSyncedAt: j.syncedAt }; delete E.pins; writeCache();
+  } catch (e) { E.pins = e.message; }
+  pinsBusy = false; render();
+}
+function pinCard(d) {
+  const M = D.mirante || {}, pins = (M.pins || []).filter(p => safeUrl(p.img)).sort((a, b) => a.key.localeCompare(b.key));
+  const board = M.pinsBoard || 'ventinjadi/frases', href = 'https://br.pinterest.com/' + board + '/';
+  if (!pins.length) return card('pinterest', E.pins ? `<div class="err">${esc(E.pins)}</div>` : empty(pinsBusy || !D.mirante ? 'Buscando as imagens do Pinterest…' : 'Nenhuma imagem encontrada na pasta.'), { href });
+  const p = pins[seeded('pin' + d, pins.length)];
+  return card('pinterest', `<a class="pin" href="${esc(safeUrl(p.link) || href)}" target="_blank" rel="noopener"><img src="${esc(p.img)}" alt="Imagem do dia da pasta Frases" loading="lazy"></a>`, { href });
 }
 
 /* ---------- água: grava no Gota (mesmo formato do Gota) ---------- */
