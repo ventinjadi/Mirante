@@ -430,7 +430,7 @@ function corpoDia(d) {
     habits = list.length ? `<div class="hstreaks">${list.map(x => `<div class="hs"><div class="hs-top"><span class="hs-e">${esc(x.h.emoji || '•')}</span><b>${esc(x.h.name)}</b><span class="hs-n">${x.weekly ? x.weekDone + '/' + x.times + ' sem.' : x.streak ? '🔥 ' + x.streak + (x.streak > 1 ? ' dias' : ' dia') : '—'}</span></div><div class="hs-month" style="--hc:${esc(x.h.color || '#d63b3b')}">${x.month.map(m => `<i class="${m.s}" title="${esc(br(m.x))}"></i>`).join('')}</div></div>`).join('')}</div>` : empty('Nenhum hábito ativo no Degrau.');
   } else habits = errOf('degrau') || empty('Carregando…');
   const sched = (H || []).filter(x => x.sched), ok = sched.filter(x => x.ok).length;
-  return `<section class="card s4 corpocard"><a class="hd" href="${APPS.degrau.url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;margin-bottom:10px;text-decoration:none"><h2 style="flex:1">Hábitos do mês</h2><span class="go" style="font-size:12px;color:var(--sage)">${sched.length ? ok + '/' + sched.length + ' hoje · ' : ''}Degrau ↗</span></a>${body}${habits}</section>`;
+  return `<div class="qhab">${body}<a class="qhab-hd" href="${APPS.degrau.url}" target="_blank" rel="noopener"><small>metas do mês</small><span>${sched.length ? ok + '/' + sched.length + ' hoje · ' : ''}Degrau ↗</span></a>${habits}</div>`;
 }
 function ringDia(d) {
   const H = degrau(d);
@@ -470,9 +470,9 @@ function estudoTile(d) {
   const F = fich(), studied = F.minutes(null, d, d), wk = F.goals(d).find(g => g.per === 'week');
   return `<div class="s4 solo">${tile('fichario', 'rose', hm(studied), 'de estudo hoje', wk ? wk.p * 100 : null, wk ? esc(wk.t.name) : 'sem meta semanal', wk ? hm(wk.m) + ' / ' + hm(wk.g) : '')}</div>`;
 }
-function quickDia() {
+function quickDia(d) {
   const q = [['menu', 'Registrar refeição', 't-peach'], ['cuidado', 'Registrar cuidado', 't-rose'], ['sequencia', 'Minha rotina', 't-butter'], ['ninho', 'Meu ninho', 't-lilac'], ['postal', 'Registrar experiência', 't-blue']];
-  return `<section class="card s4"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
+  return `<section class="card s4"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div>${(() => { try { return corpoDia(d); } catch (e) { console.error(e); return ''; } })()}</section>`;
 }
 const PERIOD = { morning: 'Manhã', afternoon: 'Tarde', night: 'Noite', daily: 'Dia' };
 /* rótulos, cores e emojis iguais aos do Maré */
@@ -702,15 +702,15 @@ function fichTasksCard(d, span = 's6') {
   const lateH = late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.slice(0, 4).map(row).join('')}</div>` : '';
   return card('fichario', head + body + lateH + (tasks.some(t => !t.est) ? `<p class="muted" style="font-size:12px;margin:8px 0 0">O tempo previsto de cada tarefa se define no Fichário, ao editar a tarefa.</p>` : ''), { span, title: 'Fichário · tarefas do dia' });
 }
-function camarimCard(d) {
-  if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'));
+function camarimCard(d, span = 's4') {
+  if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'), { span });
   const byId = Object.fromEntries(D.camarim.map(r => [r.id, r.data || {}]));
   const looks = D.camarim.filter(r => r.kind === 'looks' && r.data?.date === d && !r.data?.deleted).map(r => r.data);
-  if (!looks.length) { const next = D.camarim.filter(r => r.kind === 'looks' && r.data?.date > d).sort((a, b) => a.data.date.localeCompare(b.data.date))[0]; return card('camarim', empty('Nenhum look marcado para hoje.') + (next ? `<p class="muted" style="font-size:13px">Próximo look: ${esc(next.data.name)} em ${br(next.data.date)}</p>` : ''), { title: 'Look do dia' }); }
+  if (!looks.length) { const next = D.camarim.filter(r => r.kind === 'looks' && r.data?.date > d).sort((a, b) => a.data.date.localeCompare(b.data.date))[0]; return card('camarim', empty('Nenhum look marcado para hoje.') + (next ? `<p class="muted" style="font-size:13px">Próximo look: ${esc(next.data.name)} em ${br(next.data.date)}</p>` : ''), { span, title: 'Look do dia' }); }
   const photosOf = l => { const own = (l.photos || []).map(driveId).filter(Boolean); if (own.length) { const c = Number(l.cover) || 0; return [own[c] || own[0]]; } return (l.pieces || []).map(p => driveId((byId[p]?.photos || [])[0])).filter(Boolean).slice(0, 4); };
   const frame = (l, big) => { const ph = photosOf(l); return `<div class="look${big ? ' big' : ''}"><div class="lookph${ph.length > 1 ? ' collage' : ''}${ph.length ? '' : ' nophoto'}">${ph.map(id => `<img data-drive="${esc(id)}" alt="">`).join('')}<span class="lookempty">👗</span></div><div class="lookinfo"><b>${esc(l.name || 'Look')}</b><small>${esc([l.occasion, l.category, l.rating ? l.rating + '/10' : ''].filter(Boolean).join(' · '))}</small>${big && (l.pieces || []).length ? `<div style="margin-top:4px">${l.pieces.map(p => `<span class="tag">${esc(byId[p]?.name || 'peça')}</span>`).join('')}</div>` : ''}</div></div>`; };
   setTimeout(hydratePhotos, 0);
-  return card('camarim', looks.length === 1 ? frame(looks[0], true) : `<div class="looks">${looks.map(l => frame(l, false)).join('')}</div>`, { title: looks.length > 1 ? 'Looks do dia · ' + looks.length : 'Look do dia' });
+  return card('camarim', looks.length === 1 ? frame(looks[0], true) : `<div class="looks">${looks.map(l => frame(l, false)).join('')}</div>`, { span, title: looks.length > 1 ? 'Looks do dia · ' + looks.length : 'Look do dia' });
 }
 
 function estanteCard(d, span = 's4') {
@@ -733,9 +733,9 @@ function estanteCard(d, span = 's4') {
 function viewDia() {
   const d = ref;
   return `<div class="grid">${safe(heroDia, d)}${safe(pinCard, d, true)}${safe(tilesDia, d)}${safe(mareCard, d)}
-  ${agendaCard(d, d)}${safe(todoistCard, 'dia', d, d, 's4')}${quickDia()}
+  ${agendaCard(d, d)}${safe(todoistCard, 'dia', d, d, 's4')}${quickDia(d)}
   ${safe(bolsoCard_, d, 's8')}${safe(lastPostCard, d, 's4 tall')}${safe(acervoCard, d, 's8')}
-  ${safe(corpoDia, d)}${safe(camarimCard, d)}${safe(estanteCard, d, 's4')}
+  ${safe(camarimCard, d, 's6')}${safe(estanteCard, d, 's6')}
   ${safe(ritmoCard, d, 's6')}${safe(fichTasksCard, d, 's6')}</div>`;
 }
 
