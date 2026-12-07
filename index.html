@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="26">
+<meta name="mirante-version" content="27">
 <meta name="theme-color" content="#fff8f0">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -114,6 +114,7 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .agpick{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}.agpick button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0;border-radius:12px;border:1px solid var(--line);background:#fff}.agpick button small{font-size:11px;color:var(--muted)}.agpick button b{font-size:16px}.agpick button i{width:5px;height:5px;border-radius:50%;background:var(--sage)}.agpick button i.none{background:transparent}.agpick button.today{border-color:var(--sage)}.agpick button.on{background:var(--sage);border-color:var(--sage);color:#fff}.agpick button.on small{color:#fff}.agpick button.on i{background:#fff}.agpick button.on i.none{background:transparent}.agscroll.short{max-height:250px}
 .phone{display:block;position:relative;width:min(220px,100%);margin:0 auto;aspect-ratio:9/18.5;border-radius:34px;border:9px solid #2d1c1a;background:#111;box-shadow:0 10px 30px #3b222033;overflow:hidden;text-decoration:none}.phone .notch{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:34%;height:16px;background:#2d1c1a;border-radius:99px;z-index:3}.phone .screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#111}.phone .screen img{width:100%;height:100%;object-fit:contain}.phtext{color:#fff;font-family:var(--serif);font-size:16px;padding:20px;text-align:center}.phtop{position:absolute;top:28px;left:10px;right:10px;display:flex;align-items:center;gap:6px;color:#fff;font-size:11.5px;text-shadow:0 1px 3px #0008}.phtop .ava{width:22px;height:22px;border-radius:50%;border:2px solid #fff}.phtop small{opacity:.8}.phbars{position:absolute;top:22px;left:10px;right:10px;display:flex;gap:3px}.phbars i{flex:1;height:2px;background:#fff6;border-radius:2px}.phbars i.on{background:#fff}.phcap{position:absolute;left:0;right:0;bottom:0;padding:30px 12px 14px;background:linear-gradient(transparent,#000b);color:#fff;font-size:12.5px}.phcap b{display:block;font-size:13.5px}.phcap small{display:block;opacity:.85;line-height:1.3;margin-top:2px}
 .hd.sub{display:flex;align-items:center;gap:8px;margin:16px 0 8px;padding-top:12px;border-top:1px solid var(--line);text-decoration:none}.hd.sub img{width:24px;height:24px;border-radius:7px}.hd.sub b{flex:1;font-size:14px}.hd.sub .go{font-size:12px;color:var(--sage)}.pxrow{display:flex;justify-content:space-between;font-size:13px;margin-top:6px}
+.eps{max-height:340px}.ep{align-items:center}.ep img,.ep .noimg{width:74px;height:46px;border-radius:8px;object-fit:cover;flex:none;background:var(--sage3);display:grid;place-items:center}.ep .t b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px}
 .stack{display:flex;flex-direction:column;gap:10px;min-height:128px}.tile.half{flex:1;min-height:0;flex-direction:row;align-items:center;gap:10px;padding:10px 12px}.tile.half .ic{margin:0;flex:none;width:30px;height:30px}.tile.half .ic img{width:20px;height:20px}.tile.half .v{font-size:18px;display:block;line-height:1.15;white-space:nowrap}.tile.half .v small{font-size:12px;font-weight:600}.tile.half .l{font-size:11.5px;display:block;line-height:1.3}.tile.half .hr{margin-left:auto;font-size:11.5px;color:#806660;align-self:flex-end;white-space:nowrap}.t-mint{background:var(--mint)}
 .solo{display:flex}.solo .tile{flex:1;min-height:150px}
 .tile .ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#fff9;margin-bottom:8px}
@@ -233,6 +234,6 @@ dialog#dlg{border:0;border-radius:20px;padding:22px;width:min(440px,calc(100% - 
  <dialog id="dlg"></dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=26"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>
