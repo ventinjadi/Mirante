@@ -742,9 +742,22 @@ function pinCard(d, top) {
   const M = D.mirante || {}, pins = (M.pins || []).filter(p => safeUrl(p.img)).sort((a, b) => a.key.localeCompare(b.key));
   const board = M.pinsBoard || 'ventinjadi/frases', href = 'https://br.pinterest.com/' + board + '/';
   if (!pins.length) return card('pinterest', E.pins ? `<div class="err">${esc(E.pins)}</div>` : empty(pinsBusy || !D.mirante ? 'Buscando as imagens do Pinterest…' : 'Nenhuma imagem encontrada na pasta.'), { href });
-  const p = pins[seeded('pin' + d, pins.length)], ed = pinEdit?.key === p.key ? pinEdit : null;
+  const p = pins.find(x => x.key === M.pinDay?.[d]) || pins[seeded('pin' + d, pins.length)], ed = pinEdit?.key === p.key ? pinEdit : null;
   const pos = ed || M.pinPos?.[p.key] || { x: 50, y: 50 };
-  return `<div class="card s4 pinfull${ed ? ' editing' : ''}" data-pin="${esc(p.key)}" data-href="${esc(safeUrl(p.link) || href)}" title="${ed ? '' : 'Toque para abrir · dois toques para ajustar a posição'}"><img src="${esc(p.img)}" alt="Frase do dia, da pasta Frases do Pinterest" loading="lazy" draggable="false" style="object-position:${+pos.x}% ${+pos.y}%"><span class="pinlabel">Frase do dia ${ed ? '· arraste a imagem' : '↗'}</span>${ed ? `<div class="pinbar"><button data-act="pin-reset">Centralizar</button><button data-act="pin-cancel">Cancelar</button><button class="primary" data-act="pin-save">Salvar</button></div>` : ''}</div>`;
+  return `<div class="card s4 pinfull${ed ? ' editing' : ''}" data-pin="${esc(p.key)}" data-href="${esc(safeUrl(p.link) || href)}" title="${ed ? '' : 'Toque para abrir · dois toques para ajustar a posição'}"><img src="${esc(p.img)}" alt="Frase do dia, da pasta Frases do Pinterest" loading="lazy" draggable="false" style="object-position:${+pos.x}% ${+pos.y}%"><span class="pinlabel">Frase do dia ${ed ? '· arraste a imagem' : '↗'}</span>${ed || pins.length < 2 ? '' : `<button class="pinswap" data-act="pin-swap" data-day="${d}" data-cur="${esc(p.key)}" title="Trocar a imagem de hoje"${pinSwapBusy ? ' disabled' : ''}>↻ Trocar</button>`}${ed ? `<div class="pinbar"><button data-act="pin-reset">Centralizar</button><button data-act="pin-cancel">Cancelar</button><button class="primary" data-act="pin-save">Salvar</button></div>` : ''}</div>`;
+}
+let pinSwapBusy = false;
+async function swapPin(d, cur) {
+  const pins = (D.mirante?.pins || []).filter(p => safeUrl(p.img) && p.key !== cur);
+  if (!pins.length || pinSwapBusy) return;
+  const pick = pins[Math.floor(Math.random() * pins.length)], prev = D.mirante;
+  const days = Object.fromEntries(Object.entries({ ...(D.mirante?.pinDay || {}), [d]: pick.key }).filter(([k]) => k >= addDays(today(), -90)));
+  const data = { ...(D.mirante || {}), pinDay: days };
+  pinSwapBusy = true; D.mirante = data; render();
+  const { error } = await sb.from('mirante_state').upsert({ user_id: user.id, data, updated_at: new Date().toISOString() });
+  pinSwapBusy = false;
+  if (error) { D.mirante = prev; flash({ ok: false, m: 'Não consegui trocar a imagem: ' + error.message }); return; }
+  writeCache(); render();
 }
 async function savePinPos() {
   if (!pinEdit) return;
@@ -761,7 +774,7 @@ document.addEventListener('click', e => {
   pinClickTimer = setTimeout(() => window.open(c.dataset.href, '_blank', 'noopener'), 300);
 });
 document.addEventListener('dblclick', e => {
-  const c = e.target.closest('.pinfull'); if (!c || c.classList.contains('editing')) return;
+  const c = e.target.closest('.pinfull'); if (!c || c.classList.contains('editing') || e.target.closest('button')) return;
   e.preventDefault(); clearTimeout(pinClickTimer);
   const pos = D.mirante?.pinPos?.[c.dataset.pin] || { x: 50, y: 50 };
   pinEdit = { key: c.dataset.pin, x: +pos.x, y: +pos.y }; render();
@@ -924,6 +937,7 @@ document.addEventListener('click', async e => {
   if (act === 'cal-connect') connectCal();
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();
+  if (act === 'pin-swap') swapPin(a.dataset.day, a.dataset.cur);
   if (act === 'spend') spendForm(a.dataset.cat);
   if (act === 'spend-undo') { const id = notice?.undoSpend; notice = null; undoSpend(id); }
   if (act === 'dlg-close') $('dlg').close();
