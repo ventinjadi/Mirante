@@ -516,13 +516,49 @@ function fichCard(d, span = 's4') {
   const goals = G.length ? `<div class="list">${G.map(g => `<div class="li"><span class="dot" style="background:${esc(g.t.color || '#d63b3b')}"></span><span class="t"><b>${esc(g.t.name)}</b>${bar(g.p * 100, g.t.color)}<small>${hm(g.m)} de ${hm(g.g)} ${g.per === 'week' ? 'na semana' : 'no ' + PER[g.per]}</small></span><span class="r">${Math.round(g.p * 100)}%</span></div>`).join('')}</div>` : empty('Nenhuma meta de horas definida nos temas.');
   return card('fichario', `<div class="kv"><div><small>Hoje</small><b>${hm(F.minutes(null, d, d))}</b></div><div><small>Na semana</small><b>${hm(F.minutes(null, monday(d), addDays(monday(d), 6)))}</b></div></div><h3 style="font-size:13px;margin:14px 0 4px;color:var(--muted)">METAS</h3>${goals}${tasks.length ? `<h3 style="font-size:13px;margin:12px 0 4px;color:var(--muted)">TAREFAS</h3><div class="list">${tasks.map(t => `<div class="li"><span class="dot" style="background:#d77a4a"></span><span class="t"><b>${esc(t.title)}</b><small>${esc(F.name(t.topic))}</small></span><span class="r">${t.due ? 'até ' + br(t.due) : t.day ? br(t.day) : ''}</span></div>`).join('')}</div>` : ''}`, { span, title: 'Fichário · metas' });
 }
+/* Camarim: fotos privadas no Google Drive, lidas com a mesma conexão do Camarim/Postal */
+const DRIVE = { tok: null, exp: 0, job: null, urls: new Map(), fail: new Set() };
+async function driveToken() {
+  if (DRIVE.tok && Date.now() < DRIVE.exp - 30000) return DRIVE.tok;
+  if (DRIVE.job) return DRIVE.job;
+  DRIVE.job = (async () => {
+    const { data } = await sb.auth.getSession();
+    const r = await fetch(SB + '/functions/v1/postal-drive', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + data?.session?.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'token' }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw Error(j.error || 'Drive indisponível');
+    DRIVE.tok = j.access_token; DRIVE.exp = Date.now() + 1000 * (j.expires_in || 3000); return DRIVE.tok;
+  })();
+  try { return await DRIVE.job; } finally { DRIVE.job = null; }
+}
+function hydratePhotos() {
+  document.querySelectorAll('img[data-drive]').forEach(img => {
+    const id = img.dataset.drive;
+    if (DRIVE.urls.has(id)) { if (img.src !== DRIVE.urls.get(id)) img.src = DRIVE.urls.get(id); return; }
+    if (img.dataset.loading || DRIVE.fail.has(id) || !/^[A-Za-z0-9_-]+$/.test(id)) return;
+    img.dataset.loading = '1';
+    (async () => {
+      try {
+        let t = await driveToken(), r = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?alt=media', { headers: { Authorization: 'Bearer ' + t } });
+        if (r.status === 401) { DRIVE.tok = null; t = await driveToken(); r = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?alt=media', { headers: { Authorization: 'Bearer ' + t } }); }
+        if (!r.ok) throw Error(r.status);
+        DRIVE.urls.set(id, URL.createObjectURL(await r.blob()));
+        document.querySelectorAll('img[data-drive="' + id + '"]').forEach(x => x.src = DRIVE.urls.get(id));
+      } catch { DRIVE.fail.add(id); img.closest('.lookph')?.classList.add('nophoto'); }
+      finally { delete img.dataset.loading; }
+    })();
+  });
+}
+const driveId = v => String(v || '').replace(/^drive:/, '');
 function camarimCard(d) {
   if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'));
-  const pieces = Object.fromEntries(D.camarim.filter(r => r.kind === 'acervo').map(r => [r.id, r.data?.name]));
-  const looks = D.camarim.filter(r => r.kind === 'looks' && r.data?.date === d).map(r => r.data);
+  const byId = Object.fromEntries(D.camarim.map(r => [r.id, r.data || {}]));
+  const looks = D.camarim.filter(r => r.kind === 'looks' && r.data?.date === d && !r.data?.deleted).map(r => r.data);
   if (!looks.length) { const next = D.camarim.filter(r => r.kind === 'looks' && r.data?.date > d).sort((a, b) => a.data.date.localeCompare(b.data.date))[0]; return card('camarim', empty('Nenhum look marcado para hoje.') + (next ? `<p class="muted" style="font-size:13px">Próximo look: ${esc(next.data.name)} em ${br(next.data.date)}</p>` : ''), { title: 'Look do dia' }); }
-  return card('camarim', looks.map(l => `<div class="li" style="border:0"><span style="font-size:22px">👗</span><span class="t"><b>${esc(l.name)}</b><small>${esc([l.occasion, l.category].filter(Boolean).join(' · '))}</small>${(l.pieces || []).length ? `<div style="margin-top:6px">${l.pieces.map(p => `<span class="tag">${esc(pieces[p] || 'peça')}</span>`).join('')}</div>` : ''}</span>${l.rating ? `<span class="r">${esc(l.rating)}/10</span>` : ''}</div>`).join(''), { title: 'Look do dia' });
+  const photosOf = l => { const own = (l.photos || []).map(driveId).filter(Boolean); if (own.length) { const c = Number(l.cover) || 0; return [own[c] || own[0]]; } return (l.pieces || []).map(p => driveId((byId[p]?.photos || [])[0])).filter(Boolean).slice(0, 4); };
+  const frame = (l, big) => { const ph = photosOf(l); return `<div class="look${big ? ' big' : ''}"><div class="lookph${ph.length > 1 ? ' collage' : ''}${ph.length ? '' : ' nophoto'}">${ph.map(id => `<img data-drive="${esc(id)}" alt="">`).join('')}<span class="lookempty">👗</span></div><div class="lookinfo"><b>${esc(l.name || 'Look')}</b><small>${esc([l.occasion, l.category, l.rating ? l.rating + '/10' : ''].filter(Boolean).join(' · '))}</small>${big && (l.pieces || []).length ? `<div style="margin-top:4px">${l.pieces.map(p => `<span class="tag">${esc(byId[p]?.name || 'peça')}</span>`).join('')}</div>` : ''}</div></div>`; };
+  setTimeout(hydratePhotos, 0);
+  return card('camarim', looks.length === 1 ? frame(looks[0], true) : `<div class="looks">${looks.map(l => frame(l, false)).join('')}</div>`, { title: looks.length > 1 ? 'Looks do dia · ' + looks.length : 'Look do dia' });
 }
+
 function estanteCard(d, span = 's4') {
   if (!D.lume) return card('estante', errOf('lume') || empty('Carregando…'), { span });
   const S = estante(), plans = S.plans.filter(p => p.date === d);
