@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="23">
+<meta name="mirante-version" content="24">
 <meta name="theme-color" content="#fff8f0">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -126,7 +126,7 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .t-butter{background:var(--butter)}.t-butter .bar i{background:var(--butterI)}
 .t-rose{background:var(--rose)}.t-rose .bar i{background:var(--roseI)}
 /* quick */
-.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.quick a:last-child:nth-child(odd){grid-column:span 2}
 .quick a{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;text-decoration:none;font-weight:600;font-size:14px}
 .quick a img{width:28px;height:28px;border-radius:8px}
 /* agenda */
@@ -230,6 +230,6 @@ dialog#dlg{border:0;border-radius:20px;padding:22px;width:min(440px,calc(100% - 
  <dialog id="dlg"></dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

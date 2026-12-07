@@ -426,7 +426,7 @@ function estudoTile(d) {
   return `<div class="s4 solo">${tile('fichario', 'rose', hm(studied), 'de estudo hoje', wk ? wk.p * 100 : null, wk ? esc(wk.t.name) : 'sem meta semanal', wk ? hm(wk.m) + ' / ' + hm(wk.g) : '')}</div>`;
 }
 function quickDia() {
-  const q = [['menu', 'Registrar refeição', 't-peach'], ['cuidado', 'Registrar cuidado', 't-rose'], ['sequencia', 'Minha rotina', 't-butter'], ['ninho', 'Meu ninho', 't-lilac']];
+  const q = [['menu', 'Registrar refeição', 't-peach'], ['cuidado', 'Registrar cuidado', 't-rose'], ['sequencia', 'Minha rotina', 't-butter'], ['ninho', 'Meu ninho', 't-lilac'], ['postal', 'Registrar experiência', 't-blue']];
   return `<section class="card s4"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
 }
 const PERIOD = { morning: 'Manhã', afternoon: 'Tarde', night: 'Noite', daily: 'Dia' };
