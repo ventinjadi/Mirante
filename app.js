@@ -856,9 +856,9 @@ function postalCard(a, b, span = 's4') {
   return card('postal', h, { span });
 }
 function grifoCard(a) {
-  if (!D.grifo) return card('grifo', errOf('grifo') || empty('Carregando…'), { span: 's6' });
+  if (!D.grifo) return card('grifo', errOf('grifo') || empty('Carregando…'), { span: 's4' });
   const qs = grifoQuotes(addDays(a, -7), addDays(a, -1)).sort((x, y) => x.marked.localeCompare(y.marked));
-  return card('grifo', qs.length ? qs.map(q => `<div class="quote2">“${esc(q.text)}”<small class="muted">${esc([q.author, q.title, q.page ? 'p. ' + q.page : ''].filter(Boolean).join(' · '))} · ${br(q.marked)}</small></div>`).join('') : empty('Nenhuma frase marcada na semana passada.'), { span: 's6', title: 'Grifo · frases da semana passada' });
+  return card('grifo', qs.length ? qs.map(q => `<div class="quote2">“${esc(q.text)}”<small class="muted">${esc([q.author, q.title, q.page ? 'p. ' + q.page : ''].filter(Boolean).join(' · '))} · ${br(q.marked)}</small></div>`).join('') : empty('Nenhuma frase marcada na semana passada.'), { span: 's4', title: 'Grifo · frases da semana passada' });
 }
 function podList(k, a, b) {
   const rows = D[k]; if (!rows) return errOf(k) || empty('Carregando…');
@@ -867,6 +867,7 @@ function podList(k, a, b) {
   const novos = eps.filter(e => String(e.date || '').slice(0, 10) >= a && String(e.date || '').slice(0, 10) <= b).length;
   return `<a class="hd" href="${APPS[k].url}" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:center;text-decoration:none;margin-bottom:6px"><img src="${esc(APPS[k].icon)}" alt="" style="width:26px;height:26px;border-radius:8px"><b style="flex:1">${esc(APPS[k].n)}</b><span class="tag">${eps.length} para ver</span></a>${novos ? `<small>${novos} novo(s) nesta semana</small>` : ''}<div class="list agscroll eps">${eps.map(e => { const img = safeUrl(e.image) || safeUrl(feeds[e.feed]?.image), isNew = String(e.date || '').slice(0, 10) >= a && String(e.date || '').slice(0, 10) <= b; return `<a class="li ep" href="${esc(safeUrl(e.url) || safeUrl(e.link) || APPS[k].url)}" target="_blank" rel="noopener">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="noimg">🎧</span>'}<span class="t"><b>${esc(e.title)}</b><small>${esc(e.podcast || feeds[e.feed]?.name || '')}${e.date ? ' · ' + br(String(e.date).slice(0, 10)) : ''}${isNew ? ' · <span class="tag warn" style="margin:0">novo</span>' : ''}</small></span></a>`.replace(' · <span class', ' <span class'); }).join('') || empty('Tudo em dia.')}</div>`;
 }
+function podCard(k, a, b) { return `<section class="card s3">${safe(podList, k, a, b)}</section>`; }
 function prosaDivaCard(a, b) {
   return `<section class="card s6"><h2 style="margin-bottom:12px">Para ouvir e assistir</h2><div class="cols2"><div>${safe(podList, 'prosa', a, b)}</div><div>${safe(podList, 'diva', a, b)}</div></div></section>`;
 }
@@ -901,11 +902,10 @@ function viewSemana() {
   return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
   ${safe(todoistCard, 'semana', a, b, 's12')}
   ${agendaCard(a, b, { span: 's5', picker: true })}${safe(podioCard, a, b)}
-  ${safe(maratonaWeekCard, a)}${safe(pipocaWeekCard, a)}
+  ${safe(maratonaWeekCard, a, 's3')}${safe(pipocaWeekCard, a, 's3')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
   ${safe(vitrolaCard, a)}${safe(etiquetaCard)}${safe(postalCard, a, b)}
-  ${safe(grifoCard, a)}${prosaDivaCard(a, b)}
   ${safe(ensaioCard, a, b)}${safe(pulsoCard, a)}${safe(pautaCard, r)}
-  ${safe(fichCard, r, 's8')}${sequenciaCard()}</div>`;
+  ${safe(grifoCard, a)}${safe(fichCard, r, 's4')}${sequenciaCard()}</div>`;
 }
 
 /* ---------- MÊS e períodos longos ---------- */
@@ -988,7 +988,7 @@ function pipocaCard(a, b) {
   return card('pipoca', rows.map(r => `<div style="margin-bottom:12px"><small>Quinzena ${br(r.p)}–${br(r.e)}</small>${bar(pct(r.seen.length, r.g), '#283644')}<small><b>${r.seen.length} de ${r.g}</b> filmes${r.planned.length ? ' · ' + r.planned.length + ' planejado(s)' : ''}</small>${r.seen.length || r.planned.length ? `<div style="margin-top:4px">${r.seen.map(([id, s]) => `<span class="tag ok">✓ ${esc(title(id, s))}</span>`).join('')}${r.planned.map(([id, s]) => `<span class="tag">${esc(title(id, s))}</span>`).join('')}</div>` : ''}</div>`).join(''), { title: 'Pipoca · metas' });
 }
 function maratonaWeekCard(a, span = 's6') {
-  const T = 'Maratona · episódios da semana';
+  const T = 'Maratona · semana';
   if (!D.maratona) return card('maratona', errOf('maratona') || empty('Carregando…'), { span, title: T });
   const rows = D.maratona.filter(r => !r.del || r.del === false || r.del === 'false'), byId = Object.fromEntries(rows.map(r => [r.id, r]));
   const name = r => r.t || r.o || String(r.id).replace(/^show:/, '');
@@ -1014,7 +1014,7 @@ function pipocaInfo() {
   return PIPOCA_POSTERS = { n: (D.pipocaSrc || []).length, get: id => byId[id] || byTitle[String(id).split(':')[1]] || null };
 }
 function pipocaWeekCard(a, span = 's6') {
-  const T = 'Pipoca · filmes da quinzena';
+  const T = 'Pipoca · quinzena';
   if (!D.pipoca) return card('pipoca', errOf('pipoca') || empty('Carregando…'), { span, title: T });
   const b = addDays(a, 6), half = d => d.slice(0, 8) + (+d.slice(8) <= 15 ? '01' : '16'), periods = [...new Set([half(a), half(b)])];
   const I = pipocaInfo(), st = Object.fromEntries(D.pipoca.map(r => [r.id, r.payload || {}]));
