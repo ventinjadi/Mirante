@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="5">
+<meta name="mirante-version" content="6">
 <meta name="theme-color" content="#eef1ea">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -131,14 +131,16 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 /* covers */
 .cover{display:flex;gap:14px;align-items:center;text-decoration:none}
 .cover img{width:96px;height:96px;border-radius:12px;object-fit:cover;background:var(--sage3);flex:none}
-.pin.top img{max-height:270px}
-.tile.sleep{grid-column:span 2}.sleeptop{display:flex;justify-content:space-between;gap:10px}.sleeptop>div:first-child{display:flex;flex-direction:column;gap:2px}.face{text-align:center;font-size:11.5px;color:#65506e}.face svg{width:46px;display:block;margin:0 auto 2px}
-.syms{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.sym{display:flex;align-items:center;gap:5px;background:#ffffffaa;border-radius:99px;padding:3px 9px 3px 4px;color:#967e9b}.sym svg{width:22px;height:22px}.sym small{font-size:11.5px;color:#65506e}
+.pinfull{position:relative;padding:0;overflow:hidden;border:0;min-height:240px;background:var(--sage3);display:block}.pinfull img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}.pinlabel{position:absolute;left:12px;top:12px;background:#fffffff0;border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:600;color:var(--ink)}
+@media (max-width:820px){.pinfull{min-height:0}.pinfull img{position:static;height:auto}}
+.tile.sleep{position:relative}.tile .face{position:absolute;top:10px;right:10px}.tile .face svg{width:38px;display:block}
+.syms{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 0}.sym{display:grid;place-items:center;width:24px;height:24px;background:#ffffffaa;border-radius:50%;color:#967e9b}.sym svg{width:18px;height:18px}.sym.more{width:auto;padding:0 6px;font-size:11px;color:#65506e;border-radius:99px}
 .pin{display:block;border-radius:14px;overflow:hidden;background:var(--sage3)}.pin img{display:block;width:100%;max-height:520px;object-fit:contain}
 .quote2{font-family:var(--serif);font-size:16px;line-height:1.4;padding:10px 0;border-top:1px solid var(--line)}
-.quote2:first-child,.hd+.pin.top img{max-height:270px}
-.tile.sleep{grid-column:span 2}.sleeptop{display:flex;justify-content:space-between;gap:10px}.sleeptop>div:first-child{display:flex;flex-direction:column;gap:2px}.face{text-align:center;font-size:11.5px;color:#65506e}.face svg{width:46px;display:block;margin:0 auto 2px}
-.syms{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.sym{display:flex;align-items:center;gap:5px;background:#ffffffaa;border-radius:99px;padding:3px 9px 3px 4px;color:#967e9b}.sym svg{width:22px;height:22px}.sym small{font-size:11.5px;color:#65506e}
+.quote2:first-child,.hd+.pinfull{position:relative;padding:0;overflow:hidden;border:0;min-height:240px;background:var(--sage3);display:block}.pinfull img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}.pinlabel{position:absolute;left:12px;top:12px;background:#fffffff0;border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:600;color:var(--ink)}
+@media (max-width:820px){.pinfull{min-height:0}.pinfull img{position:static;height:auto}}
+.tile.sleep{position:relative}.tile .face{position:absolute;top:10px;right:10px}.tile .face svg{width:38px;display:block}
+.syms{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 0}.sym{display:grid;place-items:center;width:24px;height:24px;background:#ffffffaa;border-radius:50%;color:#967e9b}.sym svg{width:18px;height:18px}.sym.more{width:auto;padding:0 6px;font-size:11px;color:#65506e;border-radius:99px}
 .pin{display:block;border-radius:14px;overflow:hidden;background:var(--sage3)}.pin img{display:block;width:100%;max-height:520px;object-fit:contain}
 .quote2{border-top:0;padding-top:0}
 .quote2 small{display:block;font-family:system-ui,sans-serif;font-size:12.5px;margin-top:4px}
@@ -207,6 +209,6 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
  <nav class="mtabs" id="mtabs"></nav>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
