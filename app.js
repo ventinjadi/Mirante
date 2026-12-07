@@ -867,7 +867,7 @@ function podList(k, a, b) {
   const novos = eps.filter(e => String(e.date || '').slice(0, 10) >= a && String(e.date || '').slice(0, 10) <= b).length;
   return `<a class="hd" href="${APPS[k].url}" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:center;text-decoration:none;margin-bottom:6px"><img src="${esc(APPS[k].icon)}" alt="" style="width:26px;height:26px;border-radius:8px"><b style="flex:1">${esc(APPS[k].n)}</b><span class="tag">${eps.length} para ver</span></a>${novos ? `<small>${novos} novo(s) nesta semana</small>` : ''}<div class="list agscroll eps">${eps.map(e => { const img = safeUrl(e.image) || safeUrl(feeds[e.feed]?.image), isNew = String(e.date || '').slice(0, 10) >= a && String(e.date || '').slice(0, 10) <= b; return `<a class="li ep" href="${esc(safeUrl(e.url) || safeUrl(e.link) || APPS[k].url)}" target="_blank" rel="noopener">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="noimg">🎧</span>'}<span class="t"><b>${esc(e.title)}</b><small>${esc(e.podcast || feeds[e.feed]?.name || '')}${e.date ? ' · ' + br(String(e.date).slice(0, 10)) : ''}${isNew ? ' · <span class="tag warn" style="margin:0">novo</span>' : ''}</small></span></a>`.replace(' · <span class', ' <span class'); }).join('') || empty('Tudo em dia.')}</div>`;
 }
-function podCard(k, a, b) { return `<section class="card s3">${safe(podList, k, a, b)}</section>`; }
+function podCard(k, a, b) { return `<section class="card s3 mrow">${safe(podList, k, a, b)}</section>`; }
 function prosaDivaCard(a, b) {
   return `<section class="card s6"><h2 style="margin-bottom:12px">Para ouvir e assistir</h2><div class="cols2"><div>${safe(podList, 'prosa', a, b)}</div><div>${safe(podList, 'diva', a, b)}</div></div></section>`;
 }
@@ -902,7 +902,7 @@ function viewSemana() {
   return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
   ${safe(todoistCard, 'semana', a, b, 's12')}
   ${agendaCard(a, b, { span: 's5', picker: true })}${safe(podioCard, a, b)}
-  ${safe(maratonaWeekCard, a, 's3')}${safe(pipocaWeekCard, a, 's3')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
+  ${safe(maratonaWeekCard, a, 's3 mrow')}${safe(pipocaWeekCard, a, 's3 mrow')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
   ${safe(vitrolaCard, a)}${safe(etiquetaCard)}${safe(postalCard, a, b)}
   ${safe(ensaioCard, a, b)}${safe(pulsoCard, a)}${safe(pautaCard, r)}
   ${safe(grifoCard, a)}${safe(fichCard, r, 's4')}${sequenciaCard()}</div>`;
