@@ -754,11 +754,28 @@ function viewDia() {
 
 /* ---------- SEMANA ---------- */
 function grifoQuotes(a, b) { return rowsP(D.grifo).filter(q => q.text && q.marked >= a && q.marked <= b); }
+let quoteBusy = false;
+function heroPool(a) {
+  const last = grifoQuotes(addDays(a, -7), addDays(a, -1));
+  return last.length ? { list: last, last: true } : { list: rowsP(D.grifo).filter(q => q.text && (!q.marked || q.marked < a)).sort((x, y) => String(y.marked || '').localeCompare(String(x.marked || ''))), last: false };
+}
 function heroSemana(a, b) {
-  const qs = grifoQuotes(addDays(a, -7), addDays(a, -1)), all = qs.length ? qs : rowsP(D.grifo).filter(q => q.text);
-  const q = all[seeded(a, all.length)];
+  const P = heroPool(a), all = P.list, pick = D.mirante?.quoteWeek?.[a];
+  const q = all.find(x => (x.id || x._id) === pick) || all[seeded(a, all.length)];
   if (!q) return `<section class="card hero s8"><div class="eyebrow">Semana de ${br(a)} a ${br(b)}</div><div class="quote">Uma semana de cada vez.</div><div class="meta">Marque frases no Grifo para vê-las aqui.</div>${deco}</section>`;
-  return `<section class="card hero s8"><div class="eyebrow">Grifo · ${qs.length ? 'frase da semana passada' : 'uma frase sua'}</div><div class="quote${q.text.length > 140 ? ' sm' : ''}">“${esc(q.text)}”</div><div class="meta">${esc([q.author, q.title].filter(Boolean).join(' · '))}</div><a class="btn" href="${APPS.grifo.url}" target="_blank" rel="noopener">Abrir o Grifo ↗</a>${deco}</section>`;
+  const swap = all.length > 1 ? `<button class="btn" style="background:#fff9;margin-left:8px" data-act="quote-swap" data-week="${a}" data-cur="${esc(q.id || q._id)}"${quoteBusy ? ' disabled' : ''}>↻ Trocar frase</button>` : '';
+  return `<section class="card hero s8"><div class="eyebrow">Grifo · ${P.last ? 'frase da semana passada' + (all.length > 1 ? ' · ' + all.length + ' marcadas' : '') : 'nenhuma frase na semana passada · uma das anteriores'}</div><div class="quote${q.text.length > 140 ? ' sm' : ''}">“${esc(q.text)}”</div><div class="meta">${esc([q.author, q.title].filter(Boolean).join(' · '))}${q.marked ? ' · ' + esc(br(q.marked)) : ''}</div><div style="display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:1"><a class="btn" href="${APPS.grifo.url}" target="_blank" rel="noopener">Abrir o Grifo ↗</a>${swap}</div>${deco}</section>`;
+}
+async function quoteSwap(week, cur) {
+  const list = heroPool(week).list.filter(q => (q.id || q._id) !== cur); if (!list.length || quoteBusy) return;
+  const pick = list[Math.floor(Math.random() * list.length)], prev = D.mirante;
+  const weeks = Object.fromEntries(Object.entries({ ...(D.mirante?.quoteWeek || {}), [week]: pick.id || pick._id }).filter(([k]) => k >= addDays(today(), -120)));
+  const data = { ...(D.mirante || {}), quoteWeek: weeks };
+  quoteBusy = true; D.mirante = data; render();
+  const { error } = await sb.from('mirante_state').upsert({ user_id: user.id, data, updated_at: new Date().toISOString() });
+  quoteBusy = false;
+  if (error) { D.mirante = prev; flash({ ok: false, m: 'Não consegui trocar a frase: ' + error.message }); return; }
+  writeCache(); render();
 }
 const PAUTA = { x: 'X', li: 'LinkedIn', ig_feed: 'Feed', ig_story: 'Stories' };
 function pautaStatus(r) {
@@ -1395,6 +1412,7 @@ document.addEventListener('click', async e => {
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();
   if (act === 'vit-swap') vitSwap(a.dataset.week, a.dataset.cur);
+  if (act === 'quote-swap') quoteSwap(a.dataset.week, a.dataset.cur);
   if (act === 'gar-cat') { GAR.cat = a.dataset.cat; GAR.more = false; render(); }
   if (act === 'gar-more') { GAR.more = true; render(); }
   if (act === 'td-close') { e.preventDefault(); tdClose(a.dataset.id); }
