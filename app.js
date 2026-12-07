@@ -899,8 +899,8 @@ function sequenciaCard() {
 function viewSemana() {
   const [a, b] = rangeOf('semana', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
-  ${agendaCard(a, b, { span: 's5', picker: true })}${safe(podioCard, a, b)}
   ${safe(todoistCard, 'semana', a, b, 's12')}
+  ${agendaCard(a, b, { span: 's5', picker: true })}${safe(podioCard, a, b)}
   ${safe(maratonaWeekCard, a)}${safe(pipocaWeekCard, a)}
   ${safe(vitrolaCard, a)}${safe(etiquetaCard)}${safe(postalCard, a, b)}
   ${safe(grifoCard, a)}${prosaDivaCard(a, b)}
