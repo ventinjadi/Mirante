@@ -85,7 +85,7 @@ const APPS = {
 };
 
 /* ---------- estado ---------- */
-let notice = null, user = null, view = 'dia', ref = today(), D = {}, E = {}, loadedAt = null, loading = false;
+let waterBusy = false, notice = null, user = null, view = 'dia', ref = today(), D = {}, E = {}, loadedAt = null, loading = false;
 const CAL = { state: 'unknown', err: '', cache: {} };
 const status = t => { $('status').textContent = t; };
 
@@ -110,7 +110,7 @@ const LOAD = {
   postal: () => one('postal_state', 'payload'), pauta: () => one('pauta_state', 'data'), acervo: () => one('acervo_state', 'data'),
   degrau: () => one('degrau_state', 'data'), cultivo: () => one('cultivo_data', 'data'), podio: () => one('podio_state', 'data'),
   astral: () => one('astral_state', 'data'),
-  gota: () => all('gota_items', 'kind,payload'),
+  gota: () => all('gota_items', 'id,kind,payload'),
   pausa: () => all('pausa_entries', 'payload'),
   lume: () => all('lume_items', 'id,kind,payload', q => q.in('kind', ['book', 'plan', 'reading'])),
   prosa: () => all('prosa_items', 'id,payload'), diva: () => all('diva_items', 'id,payload'),
@@ -176,8 +176,10 @@ function ring(p, label, text) {
   const r = 52, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, p || 0));
   return `<div class="ringwrap"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#e4ebe1" stroke-width="12"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="#5f8268" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v / 100)}"/></svg><b>${p == null ? '—' : Math.round(v) + '%'}</b></div><div><b>${esc(label)}</b><p>${text}</p></div></div>`;
 }
-function tile(k, color, value, label, p, left = '', right = '') {
-  return `<a class="tile t-${color}" href="${esc(APPS[k].url)}" target="_blank" rel="noopener"><span class="ic"><img src="${esc(APPS[k].icon)}" alt=""></span><span class="v">${value}</span><span class="l">${esc(label)}</span>${p == null ? '' : bar(p)}<span class="row"><span>${left}</span><span>${right}</span></span></a>`;
+function tile(k, color, value, label, p, left = '', right = '', action = '') {
+  const inner = `<span class="ic"><img src="${esc(APPS[k].icon)}" alt=""></span><span class="v">${value}</span><span class="l">${esc(label)}</span>${p == null ? '' : bar(p)}<span class="row"><span>${left}</span><span>${right}</span></span>`;
+  if (!action) return `<a class="tile t-${color}" href="${esc(APPS[k].url)}" target="_blank" rel="noopener">${inner}</a>`;
+  return `<div class="tile t-${color} has-act"><a class="cover-link" href="${esc(APPS[k].url)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(APPS[k].n)}"></a>${inner}${action}</div>`;
 }
 const deco = `<svg class="deco" viewBox="0 0 240 140" aria-hidden="true"><circle cx="170" cy="40" r="24" fill="#f3d59f"/><path d="M0 120c40-40 80-52 130-36 34 11 70 2 110-26v82H0z" fill="#c3d6be"/><path d="M0 140c60-28 120-34 180-16 22 7 42 6 60 0v16z" fill="#9fbb9c"/></svg>`;
 
@@ -375,7 +377,7 @@ function tilesDia(d) {
   const def = B.provisional;
   return `<section class="card s8"><h2 style="margin-bottom:12px">Seu dia em números</h2><div class="tiles">
   ${tile('ritmo', 'green', R.steps == null ? '—' : fmt(R.steps), 'passos', null, R.active != null ? fmt(R.active) + ' kcal ativas' : '', R.acts.length ? R.acts.length + ' atividade(s)' : '')}
-  ${tile('gota', 'blue', fmt(G.ml / 1000, 2) + ' L', 'de água', G.goal ? pct(G.ml, G.goal) : null, G.goal ? 'meta ' + fmt(G.goal / 1000, 1) + ' L' : 'sem meta', G.goal ? Math.round(pct(G.ml, G.goal)) + '%' : '')}
+  ${tile('gota', 'blue', fmt(G.ml / 1000, 2) + ' L', 'de água', G.goal ? pct(G.ml, G.goal) : null, G.goal ? 'meta ' + fmt(G.goal / 1000, 1) + ' L' : 'sem meta', G.goal ? Math.round(pct(G.ml, G.goal)) + '%' : '', d <= today() ? `<button class="add" data-act="water" data-ml="250"${waterBusy ? ' disabled' : ''}>+250 ml</button>` : '')}
   ${tile('pausa', 'lilac', P.min == null ? '—' : hm(P.min), 'de sono', P.min == null ? null : pct(P.min, sleepGoal), P.last ? esc(P.last.start.slice(11, 16) + '–' + P.last.end.slice(11, 16)) : 'sem registro', P.last?.quality ? esc(P.last.quality) : '')}
   ${tile('pulso', 'peach', def == null ? '—' : fmt(Math.abs(def)) + ' <small style="font-size:13px">kcal</small>', def != null && def < 0 ? 'superávit estimado' : 'déficit calórico', null, B.intake != null ? 'comeu ' + fmt(B.intake) : 'sem refeições', B.closed ? 'fechado' : 'parcial')}
   ${tile('estante', 'butter', pall + ' <small style="font-size:13px">pág.</small>', 'de leitura', pg ? pct(pdn, pg) : null, pg ? 'meta ' + pg + ' pág.' : 'sem meta hoje', pg ? Math.round(pct(pdn, pg)) + '%' : '')}
@@ -665,6 +667,32 @@ function viewApps() {
   <section class="card s12"><h2 style="margin-bottom:8px">Google Agenda</h2><p class="muted" style="margin-top:0">${CAL.state === 'ok' ? 'Conectada ✓' : CAL.state === 'disconnected' ? 'Ainda não conectada.' : CAL.err ? esc(CAL.err) : 'Verificando…'}</p><div class="setrow"><button class="primary" data-act="cal-connect">${CAL.state === 'ok' ? 'Reconectar' : 'Conectar'}</button>${CAL.state === 'ok' ? '<button data-act="cal-disconnect">Desconectar</button>' : ''}</div></section></div>`;
 }
 
+/* ---------- água: grava no Gota (mesmo formato do Gota) ---------- */
+let noticeTimer = null;
+const flash = n => { notice = n; render(); clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { if (notice === n) { notice = null; render(); } }, 8000); };
+async function addWater(ml) {
+  const d = view === 'dia' ? ref : today();
+  if (waterBusy || !user || d > today() || !(ml > 0 && ml <= 10000)) return;
+  waterBusy = true;
+  const id = crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)), now = new Date().toISOString();
+  const payload = { date: d, ml, source: 'Mirante', ...(d === today() ? { time: now } : {}) };
+  D.gota = [...(D.gota || []), { id, kind: 'entry', payload }]; render();
+  const { error } = await sb.from('gota_items').insert({ user_id: user.id, id, kind: 'entry', payload, updated_at: now });
+  waterBusy = false;
+  if (error) { D.gota = D.gota.filter(r => r.id !== id); flash({ ok: false, m: 'Não consegui registrar a água: ' + error.message }); return; }
+  writeCache();
+  const G = gotaDay(d);
+  flash({ ok: true, undo: { id, payload }, m: '+' + ml + ' ml registrados no Gota. ' + (G.goal ? (G.ml >= G.goal ? 'Meta do dia atingida! 💧' : 'Faltam ' + fmt((G.goal - G.ml) / 1000, 2) + ' L.') : '') });
+}
+async function undoWater(u) {
+  if (!u) return;
+  const payload = { ...u.payload, deleted: true }, now = new Date().toISOString();
+  const { error } = await sb.from('gota_items').update({ payload, updated_at: now }).eq('user_id', user.id).eq('id', u.id);
+  if (error) return flash({ ok: false, m: 'Não consegui desfazer: ' + error.message });
+  D.gota = (D.gota || []).map(r => r.id === u.id ? { ...r, payload } : r); writeCache();
+  flash({ ok: true, m: 'Registro de água desfeito.' });
+}
+
 /* ---------- render ---------- */
 function greet() {
   const h = new Date().getHours(), n = (D.astral?.profile?.name || user?.user_metadata?.full_name || '').split(' ')[0];
@@ -683,7 +711,7 @@ function render() {
   $('ctrl').style.visibility = view === 'apps' ? 'hidden' : '';
   $('range').textContent = view === 'apps' ? '' : rangeLabel(view, ref);
   const y = scrollY;
-  $('notice').innerHTML = notice ? `<div class="notice ${notice.ok ? 'ok' : 'bad'}"><span>${esc(notice.m)}</span><button class="ghost" data-act="notice-close" aria-label="Fechar">✕</button></div>` : '';
+  $('notice').innerHTML = notice ? `<div class="notice ${notice.ok ? 'ok' : 'bad'}"><span>${esc(notice.m)}</span>${notice.undo ? `<button data-act="water-undo">Desfazer</button>` : ''}<button class="ghost" data-act="notice-close" aria-label="Fechar">✕</button></div>` : '';
   $('view').innerHTML = view === 'dia' ? viewDia() : view === 'semana' ? viewSemana() : view === 'mes' ? viewMes() : view === 'apps' ? viewApps() : viewLongo(view);
   scrollTo(0, y);
 }
@@ -695,6 +723,8 @@ document.addEventListener('click', async e => {
   const act = a.dataset.act;
   if (act === 'cal-connect') connectCal();
   if (act === 'notice-close') { notice = null; render(); }
+  if (act === 'water') addWater(Number(a.dataset.ml) || 250);
+  if (act === 'water-undo') undoWater(notice?.undo);
   if (act === 'cal-retry') { const [x, y] = rangeOf(view === 'apps' ? 'dia' : view, ref); CAL.state = 'unknown'; loadCal(x, y, true); }
   if (act === 'cal-disconnect') { if (!confirm('Desconectar o Google Agenda do Mirante?')) return; try { await calFn('disconnect'); CAL.state = 'disconnected'; CAL.cache = {}; render(); } catch (er) { alert(er.message); } }
 });
@@ -703,7 +733,7 @@ $('next').onclick = () => { ref = shiftRef(view, ref, 1); render(); };
 $('todayBtn').onclick = () => { ref = today(); render(); };
 $('reload').onclick = () => { CAL.cache = {}; loadAll(); };
 $('logout').onclick = async () => { await sb.auth.signOut(); try { localStorage.removeItem(cacheKey()); } catch { } location.reload(); };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && Date.now() - (loadedAt || 0) > 10 * 60000) { if (ref < today() && view === 'dia') ref = today(); CAL.cache = {}; loadAll(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && Date.now() - (loadedAt || 0) > 2 * 60000) { if (ref < today() && view === 'dia') ref = today(); CAL.cache = {}; loadAll(); } });
 
 /* ---------- login ---------- */
 const msg = t => { $('loginMsg').textContent = t; };
