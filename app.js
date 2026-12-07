@@ -681,12 +681,19 @@ function camarimCard(d) {
 }
 
 function estanteCard(d, span = 's4') {
-  if (!D.lume) return card('estante', errOf('lume') || empty('Carregando…'), { span });
+  if (!D.lume) return card('estante', errOf('lume') || empty('Carregando…'), { span, title: 'Estante · leitura do dia' });
   const S = estante(), plans = S.plans.filter(p => p.date === d);
-  const reading = [...new Map(Object.values(S.books).filter(b => b.status === 'Lendo').map(b => [b._id, b])).values()];
-  const pl = plans.length ? `<div class="list">${plans.map(p => { const b = S.books[p.bookId], dn = S.actual(p.bookId, d); return `<div class="li"><span class="dot" style="background:#b48a2c"></span><span class="t"><b>${esc(b.title)}</b>${bar(pct(dn, p.pages), '#b48a2c')}<small>${dn} de ${p.pages} páginas hoje</small></span></div>`; }).join('')}</div>` : empty('Sem meta de leitura para hoje.');
-  const rd = reading.length ? `<h3 style="font-size:13px;margin:12px 0 4px;color:var(--muted)">LENDO</h3><div class="list">${reading.slice(0, 4).map(b => { const t = S.total(b._id); return `<div class="li"><span class="t"><b>${esc(b.title)}</b><small>${esc(b.author || '')}${b.pages ? ' · pág. ' + t + ' de ' + b.pages : ''}</small>${b.pages ? bar(pct(t, b.pages), '#b48a2c') : ''}</span></div>`; }).join('')}</div>` : '';
-  return card('estante', pl + rd, { title: 'Estante · metas', span });
+  const books = [...new Map(Object.values(S.books).map(b => [b._id, b])).values()];
+  const planned = [...new Set(plans.map(p => p.bookId))].map(id => S.books[id]).filter(Boolean);
+  const reading = books.filter(b => b.status === 'Lendo' && !planned.includes(b));
+  const goalAll = sum(plans.map(p => p.pages)), doneAll = sum(plans.map(p => Math.min(p.pages, S.actual(p.bookId, d)))), readAll = sum(S.logs.filter(l => l.date === d).map(l => l.pages));
+  const row = (b, isPlan) => {
+    const id = b._id || b.id, goal = sum(plans.filter(p => p.bookId === id || p.bookId === b.id).map(p => p.pages)), done = S.actual(id, d) || S.actual(b.id, d), tot = S.total(id) || S.total(b.id), cover = safeUrl(b.cover);
+    return `<div class="book">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : `<span class="nocover">${esc((b.title || '?').slice(0, 1))}</span>`}<div class="t"><b>${esc(b.title)}</b><small>${esc(b.author || '')}</small>${isPlan ? `<div class="bk-goal${done >= goal ? ' ok' : ''}"><span>Meta de hoje</span><b>${done} / ${goal} pág.</b></div>${bar(pct(done, goal), done >= goal ? '#94680c' : '#c9921a')}` : (done ? `<div class="bk-goal"><span>Lido hoje</span><b>${done} pág.</b></div>` : '')}${b.pages ? `<small>Página ${tot} de ${b.pages} · ${Math.round(pct(tot, b.pages))}% do livro</small>` : ''}</div></div>`;
+  };
+  const head = goalAll ? `<div class="kv" style="margin-top:0"><div><small>Meta do dia</small><b>${goalAll} pág.</b></div><div><small>Lidas</small><b>${readAll} pág.</b></div><div><small>Status</small><b>${doneAll >= goalAll ? 'Meta batida ✓' : 'Faltam ' + (goalAll - doneAll)}</b></div></div>` : (readAll ? `<div class="kv" style="margin-top:0"><div><small>Lidas hoje</small><b>${readAll} pág.</b></div></div>` : '');
+  const list = planned.map(b => row(b, true)).join('') + reading.slice(0, 3).map(b => row(b, false)).join('');
+  return card('estante', head + (list ? `<div class="books">${list}</div>` : empty('Nenhum livro em leitura nem meta para hoje.')) + (!plans.length && reading.length ? '<p class="muted" style="font-size:12px;margin:8px 0 0">Sem meta de páginas para hoje no Estante.</p>' : ''), { span, title: 'Estante · leitura do dia' });
 }
 function viewDia() {
   const d = ref;
