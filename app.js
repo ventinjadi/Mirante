@@ -667,16 +667,16 @@ function pixelWeekCard(a, span = 's6') {
 }
 function estanteWeekCard(a, span = 's6') {
   const T = 'Estante · semana'; if (!D.lume) return card('estante', errOf('lume') || empty('Carregando…'), { span, title: T });
-  const S = estante(), days = Array.from({ length: 7 }, (_, i) => addDays(a, i)), b = days[6];
-  const vals = days.map(d => sum(S.logs.filter(l => l.date === d).map(l => +l.pages || 0)));
-  const tot = sum(vals), goal = sum(S.plans.filter(p => p.date >= a && p.date <= b).map(p => +p.pages || 0));
-  const goalDone = sum(S.plans.filter(p => p.date >= a && p.date <= b).map(p => Math.min(+p.pages || 0, S.actual(p.bookId, p.date))));
-  const ids = [...new Set([...S.logs.filter(l => l.date >= a && l.date <= b).map(l => l.bookId), ...S.plans.filter(p => p.date >= a && p.date <= b).map(p => p.bookId)])];
-  const daysRead = vals.filter(v => v > 0).length;
-  const books = ids.map(id => { const bk = S.books[id]; if (!bk) return ''; const wkp = sum(S.logs.filter(l => l.bookId === id && l.date >= a && l.date <= b).map(l => +l.pages || 0)), totp = S.total(id), cover = safeUrl(bk.cover); return `<div class="book">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" style="width:44px;height:66px">` : `<span class="nocover" style="width:44px;height:66px;font-size:20px">${esc((bk.title || '?').slice(0, 1))}</span>`}<div class="t"><b>${esc(bk.title)}</b><small>${esc(bk.author || '')}</small><div class="bk-goal"><span>Nesta semana</span><b>${wkp} pág.</b></div>${bk.pages ? bar(pct(totp, bk.pages), '#c9921a') + `<small>Página ${totp} de ${bk.pages} · ${Math.round(pct(totp, bk.pages))}%${totp >= bk.pages ? ' · terminado ✓' : ''}</small>` : ''}</div></div>`; }).join('');
-  const body = `<div class="kv" style="margin-top:0"><div><small>Páginas na semana</small><b>${tot}</b></div><div><small>Meta da semana</small><b>${goal ? goalDone + ' / ' + goal : '—'}</b></div><div><small>Dias lendo</small><b>${daysRead} de 7</b></div></div>${goal ? `<div style="margin-top:8px">${bar(pct(goalDone, goal), '#c9921a')}<small>${goalDone >= goal ? 'Meta da semana batida ✓' : 'Faltam ' + (goal - goalDone) + ' páginas das metas diárias'}</small></div>` : ''}`
-    + weekBars(a, vals.map(v => v || null), v => v + ' pág.', '#c9921a') + (books ? `<div class="books">${books}</div>` : empty('Nenhuma leitura registrada nesta semana.'));
-  return card('estante', body, { span, title: T });
+  const S = estante(), b = addDays(a, 6), inW = x => x.date >= a && x.date <= b;
+  const L = S.logs.filter(inW), P = S.plans.filter(inW);
+  const read = sum(L.map(l => +l.pages || 0)), plan = sum(P.map(p => +p.pages || 0)), daysRead = new Set(L.filter(l => +l.pages > 0).map(l => l.date)).size;
+  const ids = [...new Set([...P.map(p => p.bookId), ...L.map(l => l.bookId)])].filter(id => S.books[id]);
+  const rows = ids.map(id => { const bk = S.books[id], r = sum(L.filter(l => l.bookId === id).map(l => +l.pages || 0)), p = sum(P.filter(x => x.bookId === id).map(x => +x.pages || 0)), totp = S.total(id); return { bk, r, p, totp }; })
+    .sort((x, y) => y.p - x.p || y.r - x.r);
+  const tile = ({ bk, r, p, totp }) => { const cover = safeUrl(bk.cover), ok = p && r >= p;
+    return `<div class="ewk${ok ? ' ok' : ''}">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : `<span class="nocover">${esc((bk.title || '?').slice(0, 1))}</span>`}<div class="t"><b>${esc(bk.title)}</b><div class="ewk-n"><span>Li <b>${r}</b>${p ? ' de ' + p : ''} pág.</span><span>${p ? (ok ? '✅' : Math.round(pct(r, p)) + '%') : 'sem plano'}</span></div>${bar(p ? pct(r, p) : 0, '#c9921a')}<small>${bk.pages ? 'Página ' + totp + ' de ' + bk.pages + ' · ' + Math.round(pct(totp, bk.pages)) + '%' + (totp >= bk.pages ? ' · terminado ✓' : '') : esc(bk.author || '')}</small></div></div>`; };
+  const head = `<div class="kv" style="margin-top:0"><div><small>Li na semana</small><b>${read} pág.</b></div><div><small>Planejei</small><b>${plan ? plan + ' pág.' : '—'}</b></div><div><small>Dias lendo</small><b>${daysRead} de 7</b></div></div>${plan ? `<div style="margin:8px 0 10px">${bar(pct(read, plan), '#c9921a')}<small>${read >= plan ? 'Plano da semana cumprido ✓' : Math.round(pct(read, plan)) + '% do planejado · faltam ' + (plan - read) + ' páginas'}</small></div>` : ''}`;
+  return card('estante', head + (rows.length ? `<div class="ewks">${rows.map(tile).join('')}</div>` : empty('Nenhum livro planejado ou lido nesta semana.')), { span, title: T });
 }
 function pautaWeekCard(a, span = 's12') {
   const P = D.pauta, T = 'Pauta · postagens da semana'; if (!P) return card('pauta', errOf('pauta') || empty('Carregando…'), { span, title: T });
