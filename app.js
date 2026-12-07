@@ -1071,17 +1071,49 @@ function pautaCard(r, span = 's4') {
 function sequenciaCard() {
   return card('sequencia', `<p style="margin:0 0 6px">Suas rotinas do dia na ordem certa: Ritual, Cuidado e Ninho num só lugar.</p><a class="btn" style="background:var(--sage2)" href="${APPS.sequencia.url}" target="_blank" rel="noopener">Abrir a Sequência ↗</a>`);
 }
+
+/* Sequência · semana: o que cumpri da rotina (Hoje) e da Casa, dia a dia */
+function sequenciaWeekCard(a, span = 's12') {
+  const T = 'Sequência · semana';
+  if (!D.seqDaily) return card('sequencia', errOf('seqDaily') || empty('Carregando…'), { span, title: T });
+  const days = [...Array(7)].map((_, i) => addDays(a, i)), t = today(), by = Object.fromEntries((D.seqDaily || []).map(r => [r.day, r.data || {}]));
+  const agg = k => days.reduce((o, d) => { const x = by[d]?.[k]; if (x && x.total) { o.total += x.total; o.done += x.done || 0; o.skip += x.skip || 0; o.n++; } return o; }, { total: 0, done: 0, skip: 0, n: 0 });
+  const R = agg('today'), H = agg('house');
+  if (!R.n && !H.n) return card('sequencia', empty('Nenhum resumo do Sequência nesta semana. Abra o Sequência e toque em Salvar.'), { span, title: T });
+  const mb = x => x && x.total ? `<span class="mb"><i class="d" style="width:${pct(x.done || 0, x.total)}%"></i><i class="s" style="width:${pct(x.skip || 0, x.total)}%"></i></span><small>${Math.round(pct(x.done || 0, x.total))}%</small>` : `<span class="mb"></span><small>—</small>`;
+  const strip = `<div class="seqweek"><span></span>${days.map(d => `<span class="sw-h${d === t ? ' now' : ''}">${esc(SEM[pd(d).getDay()])}<br><small>${esc(br(d).slice(0, 2))}</small></span>`).join('')}<span class="sw-l">Rotina</span>${days.map(d => `<span class="sw-c${d > t ? ' fut' : ''}">${mb(by[d]?.today)}</span>`).join('')}<span class="sw-l">Casa</span>${days.map(d => `<span class="sw-c${d > t ? ' fut' : ''}">${mb(by[d]?.house)}</span>`).join('')}</div>`;
+  return card('sequencia', `<div class="seqrow">${seqDonut('Rotina na semana', R.n ? R : null, APPS.sequencia.url)}${seqDonut('Casa na semana', H.n ? H : null, APPS.sequencia.url)}</div><small class="seqmeta">${R.n} dia(s) com resumo salvo · verde = feito, vermelho = não feito</small>${strip}`, { span, title: T });
+}
+/* Ensaio · semana: textos escolhidos para a semana, no jeito do Maratona e do Pipoca */
+function ensaioWeekCard(a, span = 's6') {
+  const T = 'Ensaio · semana';
+  if (!D.ensaio) return card('ensaio', errOf('ensaio') || empty('Carregando…'), { span, title: T });
+  const b = addDays(a, 6), S = (D.ensaio.find(r => r.id === 'settings') || {}).payload || {};
+  const it = rowsP(D.ensaio).filter(x => x.title && x._id !== 'settings');
+  const inW = x => (Array.isArray(x.planWeeks) && x.planWeeks.includes(a)) || (!Array.isArray(x.planWeeks) && /^\d{4}-\d{2}-\d{2}$/.test(x.planned || '') && x.planned >= a && x.planned <= b);
+  const isRead = x => x.status === 'done' && String(x.completed || '').slice(0, 10) >= a && String(x.completed || '').slice(0, 10) <= b;
+  const sel = it.filter(inW).sort((x, y) => (x.status === 'done') - (y.status === 'done') || String(x.created).localeCompare(String(y.created)));
+  const extra = it.filter(x => isRead(x) && !inW(x));
+  const g0 = S.weekGoals?.[a], goal = Number.isInteger(g0) && g0 >= 0 ? g0 : Number(S.weekly) || 0, nRead = it.filter(isRead).length;
+  const mins = sel.reduce((n, x) => n + (Number(x.minutes) || 0), 0);
+  const tile = x => { const done = x.status === 'done', cov = safeUrl(x.cover), ic = ['Palestra', 'Entrevista', 'Debate'].includes(x.type) ? '🎤' : '📰';
+    return `<a class="mweek${done ? ' done' : ''}" href="${esc(safeUrl(x.url) || APPS.ensaio.url)}" target="_blank" rel="noopener">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">${ic}</span>`}<span class="t"><b>${esc(x.title)}</b><small>${esc([x.source, x.type, x.minutes ? x.minutes + ' min' : ''].filter(Boolean).join(' · '))}</small><small class="st">${done ? '✅ lido' + (x.completed ? ' ' + esc(brDay(String(x.completed).slice(0, 10))) : '') : 'a ler'}</small></span></a>`; };
+  if (!sel.length && !extra.length) return card('ensaio', empty('Nenhum texto escolhido para esta semana no Ensaio.'), { span, title: T });
+  const head = `<div class="mhead"><b>${nRead} de ${goal || sel.length}</b> textos lidos${goal ? ' · meta da semana' : ' · da seleção'}${mins ? ' · ' + mins + ' min previstos' : ''}${bar(pct(nRead, goal || sel.length), '#34483e')}</div>`;
+  return card('ensaio', head + `<div class="mweeks">${sel.map(tile).join('')}</div>` + (extra.length ? `<div class="agday" style="margin-top:12px">Lidos fora da seleção</div><div class="mweeks">${extra.map(tile).join('')}</div>` : ''), { span, title: T });
+}
 function viewSemana() {
   const [a, b] = rangeOf('semana', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
   ${safe(todoistCard, 'semana', a, b, 's12')}
+  ${safe(sequenciaWeekCard, a, 's12')}
   ${agendaCard(a, b, { span: 's4', picker: true })}${safe(mareWeekCard, a, 's4')}${safe(vitrolaCard, a)}
   ${safe(maratonaWeekCard, a, 's3 mrow')}${safe(pipocaWeekCard, a, 's3 mrow')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
   ${safe(bolsoWeekCard, a)}${safe(etiquetaCard)}${safe(podioCard, a, b, 's4')}
   ${safe(pixelWeekCard, a)}${safe(estanteWeekCard, a)}
   ${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}${safe(postalCard, a, b)}
   ${safe(pautaWeekCard, a, 's6')}${safe(camarimWeekCard, a, 's6')}
-  ${safe(ensaioCard, a, b, 's6')}${safe(pulsoCard, a, 's6')}</div>`;
+  ${safe(ensaioWeekCard, a, 's6')}${safe(pulsoCard, a, 's6')}</div>`;
 }
 
 /* ---------- MÊS e períodos longos ---------- */
