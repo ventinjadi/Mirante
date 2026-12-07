@@ -742,11 +742,23 @@ function podioCard(a, b) {
   const sumy = C?.weekStart === a && C.summary ? `<p style="margin:0 0 10px;font-size:14px">${esc(C.summary)}</p>` : '';
   return card('podio', sumy + (top.length ? `<div class="list">${top.map(e => `<div class="li"><span class="dot" style="background:${e.priority >= 3 ? '#d77a4a' : '#d63b3b'}"></span><span class="t"><b>${esc(e.title)}</b><small>${esc([e.comp || e.sport, e.result || e.watch].filter(Boolean).join(' · '))}</small></span><span class="r">${esc(brDay(e.date))}<br>${esc(e.time || '')}</span></div>`).join('')}</div>${ev.length > top.length ? `<p class="muted" style="font-size:13px">+ ${ev.length - top.length} evento(s) na semana</p>` : ''}` : empty('Nenhum evento curado para esta semana.')), { span: 's7', title: 'Pódio · destaques da semana' });
 }
+let vitBusy = false;
 function vitrolaCard(a) {
   if (!D.discos) return card('vitrola', errOf('discos') || empty('Carregando…'));
   const list = D.discos; if (!list.length) return card('vitrola', empty('Nenhum disco na lista “quero ouvir”.'));
-  const x = list[seeded('vitrola' + a, list.length)], cover = safeUrl(x.itunes_cover_url) || safeUrl(x.cover_url), link = safeUrl(x.listening_url) || safeUrl(x.spotify_url) || safeUrl(x.youtube_url) || APPS.vitrola.url;
-  return card('vitrola', `<a class="cover" href="${esc(link)}" target="_blank" rel="noopener">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : '<img alt="">'}<span><small>Sugestão da semana</small><b style="display:block;font-size:17px;margin:2px 0">${esc(x.title)}</b><span>${esc(x.artist || '')}${x.release_year ? ' · ' + x.release_year : ''}</span><span class="btn" style="background:var(--sage2);margin-top:10px">▶ Ouvir</span></span></a><p class="muted" style="font-size:12.5px;margin:10px 0 0">Sorteado entre ${list.length} discos que você quer ouvir.</p>`, { title: 'Vitrola' });
+  const pick = D.mirante?.vitWeek?.[a], x = list.find(d => d.id === pick) || list[seeded('vitrola' + a, list.length)], cover = safeUrl(x.itunes_cover_url) || safeUrl(x.cover_url), link = safeUrl(x.listening_url) || safeUrl(x.spotify_url) || safeUrl(x.youtube_url) || APPS.vitrola.url;
+  return card('vitrola', `<a class="cover" href="${esc(link)}" target="_blank" rel="noopener">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : '<img alt="">'}<span><small>Sugestão da semana</small><b style="display:block;font-size:17px;margin:2px 0">${esc(x.title)}</b><span>${esc(x.artist || '')}${x.release_year ? ' · ' + x.release_year : ''}</span><span class="btn" style="background:var(--sage2);margin-top:10px">▶ Ouvir</span></span></a><div class="setrow" style="margin-top:10px;justify-content:space-between"><span class="muted" style="font-size:12.5px">Sorteado entre ${list.length} discos que você quer ouvir.</span>${list.length > 1 ? `<button class="pinswap" style="position:static;box-shadow:none;background:var(--sage3)" data-act="vit-swap" data-week="${a}" data-cur="${esc(x.id)}"${vitBusy ? ' disabled' : ''}>↻ Trocar</button>` : ''}</div>`, { title: 'Vitrola' });
+}
+async function vitSwap(week, cur) {
+  const list = (D.discos || []).filter(d => d.id !== cur); if (!list.length || vitBusy) return;
+  const pick = list[Math.floor(Math.random() * list.length)], prev = D.mirante;
+  const weeks = Object.fromEntries(Object.entries({ ...(D.mirante?.vitWeek || {}), [week]: pick.id }).filter(([k]) => k >= addDays(today(), -120)));
+  const data = { ...(D.mirante || {}), vitWeek: weeks };
+  vitBusy = true; D.mirante = data; render();
+  const { error } = await sb.from('mirante_state').upsert({ user_id: user.id, data, updated_at: new Date().toISOString() });
+  vitBusy = false;
+  if (error) { D.mirante = prev; flash({ ok: false, m: 'Não consegui trocar o disco: ' + error.message }); return; }
+  writeCache(); render();
 }
 function etiquetaCard() {
   const S = D.etiqueta; if (!S) return card('etiqueta', errOf('etiqueta') || empty('Carregando…'));
@@ -1280,6 +1292,7 @@ document.addEventListener('click', async e => {
   if (act === 'cal-connect') connectCal();
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();
+  if (act === 'vit-swap') vitSwap(a.dataset.week, a.dataset.cur);
   if (act === 'gar-cat') { GAR.cat = a.dataset.cat; GAR.more = false; render(); }
   if (act === 'gar-more') { GAR.more = true; render(); }
   if (act === 'td-close') { e.preventDefault(); tdClose(a.dataset.id); }
