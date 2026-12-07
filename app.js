@@ -841,13 +841,33 @@ async function vitSwap(week, cur) {
   if (error) { D.mirante = prev; flash({ ok: false, m: 'Não consegui trocar o disco: ' + error.message }); return; }
   writeCache(); render();
 }
+let etqBusy = false, ETQ_DONE = [];
 function etiquetaCard() {
   const S = D.etiqueta; if (!S) return card('etiqueta', errOf('etiqueta') || empty('Carregando…'));
   const prod = Object.fromEntries((S.products || []).map(p => [p.id, p]));
-  const list = (S.list || []).map(i => ({ ...i, p: prod[i.product] })).filter(i => i.p);
+  const list = [...(S.list || []).map(i => ({ ...i, p: prod[i.product] })), ...ETQ_DONE.filter(x => !(S.list || []).some(i => i.id === x.id)).map(i => ({ ...i, p: prod[i.product], bought: true }))].filter(i => i.p);
   if (!list.length) return card('etiqueta', empty('Sua lista de compras está vazia.'), { title: 'Etiqueta · comprar' });
   const cats = [...new Set(list.map(i => i.p.category || 'Outros'))];
-  return card('etiqueta', cats.map(c => `<div class="agday">${esc(c)}</div><div class="list">${list.filter(i => (i.p.category || 'Outros') === c).map(i => `<div class="li"><span class="dot" style="background:#d77a4a"></span><span class="t"><b>${esc(i.p.name)}</b><small>${esc([i.p.brand, i.note].filter(Boolean).join(' · '))}</small></span><span class="r">${fmt(i.qty)}×</span></div>`).join('')}</div>`).join('') + `<p class="muted" style="font-size:13px">${list.length} item(ns) na lista</p>`, { title: 'Etiqueta · comprar' });
+  const row = i => `<label class="task${i.bought ? ' done' : ''}"><input type="checkbox" data-act="${i.bought ? 'etq-undo' : 'etq-buy'}" data-id="${esc(i.id)}"${i.bought ? ' checked' : ''}${etqBusy ? ' disabled' : ''}><span class="t"><b>${esc(i.p.name)}</b><small>${esc([i.p.brand, i.note].filter(Boolean).join(' · '))}${i.bought ? (i.p.brand || i.note ? ' · ' : '') + 'comprado' : ''}</small></span><span class="est">${fmt(i.qty)}×</span></label>`;
+  const left = list.filter(i => !i.bought).length;
+  return card('etiqueta', cats.map(c => `<div class="agday">${esc(c)}</div><div class="tasks">${list.filter(i => (i.p.category || 'Outros') === c).sort((x, y) => !!x.bought - !!y.bought).map(row).join('')}</div>`).join('') + `<p class="muted" style="font-size:12px;margin:8px 0 0">${left ? left + ' item(ns) para comprar' : 'Tudo comprado ✓'}</p>`, { title: 'Etiqueta · comprar' });
+}
+async function etqToggle(id, buy) {
+  if (etqBusy) return; etqBusy = true;
+  const prev = D.etiqueta, prevDone = ETQ_DONE;
+  try {
+    if (buy) {
+      const it = (prev.list || []).find(i => i.id === id); if (!it) throw Error('Item não encontrado.');
+      ETQ_DONE = [...ETQ_DONE, it]; D.etiqueta = { ...prev, list: prev.list.filter(i => i.id !== id) }; render();
+      D.etiqueta = await stateWrite('etiqueta_state', x => x && Array.isArray(x.list) && Array.isArray(x.products), x => { x.list = x.list.filter(i => i.id !== id); });
+    } else {
+      const it = ETQ_DONE.find(i => i.id === id); if (!it) throw Error('Item não encontrado.');
+      ETQ_DONE = ETQ_DONE.filter(i => i.id !== id); D.etiqueta = { ...prev, list: [...(prev.list || []), it] }; render();
+      D.etiqueta = await stateWrite('etiqueta_state', x => x && Array.isArray(x.list) && Array.isArray(x.products), x => { if (!x.list.some(i => i.id === id)) x.list.push(it); });
+    }
+    writeCache();
+  } catch (e) { D.etiqueta = prev; ETQ_DONE = prevDone; flash({ ok: false, m: 'Não consegui atualizar a lista: ' + e.message }); }
+  etqBusy = false; render();
 }
 function postalCard(a, b, span = 's4') {
   const S = D.postal; if (!S) return card('postal', errOf('postal') || empty('Carregando…'), { span });
@@ -1430,6 +1450,8 @@ document.addEventListener('click', async e => {
   if (act === 'td-undo') { const t = notice?.undoTd; notice = null; if (t) tdReopen(t); }
   if (act === 'td-retry') { TD.state = 'unknown'; TD.data = null; tdLoad(true); }
   if (act === 'task') toggleTask(a.dataset.id, a.checked);
+  if (act === 'etq-buy') etqToggle(a.dataset.id, true);
+  if (act === 'etq-undo') etqToggle(a.dataset.id, false);
   if (act === 'ag-day') { AGSEL[a.dataset.week] = a.dataset.day; render(); }
   if (act === 'inbox-toggle') { INBOX.open = !INBOX.open; render(); }
   if (act === 'pin-swap') swapPin(a.dataset.day, a.dataset.cur);
