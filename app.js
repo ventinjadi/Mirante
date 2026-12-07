@@ -509,6 +509,29 @@ function mareCard(d, span = 's4') {
   if (!h) h = empty(d === today() ? 'Você ainda não registrou como está hoje.' : 'Sem registro neste dia.') + `<a class="btn" style="background:var(--sage2)" href="${APPS.mare.url}" target="_blank" rel="noopener">Registrar no Maré ↗</a>`;
   return card('mare', h, { span });
 }
+function mareWeekCard(a, span = 's4') {
+  if (D.emo == null && D.well == null) return card('mare', errOf('emo', 'well') || empty('Carregando…'), { span, title: 'Maré · semana' });
+  const days = Array.from({ length: 7 }, (_, i) => addDays(a, i)), t0 = today(), fams = {};
+  let anx = 0, conf = 0, reg = 0;
+  const info = days.map(d => {
+    let es = (D.emo || []).filter(e => e.date === d); if (es.some(e => e.period === 'daily')) es = es.filter(e => e.period === 'daily');
+    const w = (D.well || []).find(x => x.date === d)?.details;
+    if (es.length || w) reg++;
+    es.forEach(e => { if (MARE_FAM[e.family]) fams[e.family] = (fams[e.family] || 0) + 1; });
+    if (w?.anxiety?.occurred === true) anx += w.anxiety.count || 1;
+    if (w?.conflict?.occurred === true || (w?.conflict?.events || []).length) conf += (w.conflict.events || []).length || 1;
+    const sc = {}; for (const k of Object.keys(MARE_SCALE)) { let vs = mareVals(w, k).map(Number).filter(n => n >= 1 && n <= 5); if (!vs.length && (k === 'energy' || k === 'stress')) vs = es.map(e => num(e[k])).filter(n => n >= 1 && n <= 5); sc[k] = vs.length ? Math.round(sum(vs) / vs.length) : null; }
+    return { d, es, w, sc, health: mareVals(w, 'health').at(-1) };
+  });
+  const head = `<div class="mw-row mw-head"><span></span>${days.map(d => `<b class="${d === t0 ? 'today' : ''}">${SEM[pd(d).getDay()].slice(0, 1).toUpperCase()}</b>`).join('')}</div>`;
+  const emoRow = `<div class="mw-row"><span class="mw-l">Emoção</span>${info.map(x => { const e = x.es[0], f = e ? MARE_FAM[e.family] : null; return f ? `<i class="mw-emo" style="background:${f[1]}" title="${esc(brDay(x.d))} · ${esc(x.es.map(y => y.specific || y.group_name || MARE_FAM[y.family]?.[0]).join(', '))}"></i>` : `<i class="mw-emo ${x.d > t0 ? 'fut' : 'nd'}"></i>`; }).join('')}</div>`;
+  const healthRow = `<div class="mw-row"><span class="mw-l">Saúde</span>${info.map(x => MARE_HEALTH[x.health] ? `<span class="mw-h" title="${esc(brDay(x.d))} · ${esc(MARE_HEALTH[x.health][1])}">${MARE_HEALTH[x.health][0]}</span>` : `<i class="mw-dot ${x.d > t0 ? 'fut' : 'nd'}"></i>`).join('')}</div>`;
+  const scaleRows = Object.entries(MARE_SCALE).map(([k, [name, cols]]) => `<div class="mw-row"><span class="mw-l">${esc(name)}</span>${info.map(x => { const v = x.sc[k]; return v ? `<i class="mw-dot" style="background:${cols[v - 1]}" title="${esc(brDay(x.d))} · ${esc(name)} ${MARE_LV[v - 1]}"></i>` : `<i class="mw-dot ${x.d > t0 ? 'fut' : 'nd'}"></i>`; }).join('')}</div>`).join('');
+  const top = Object.entries(fams).sort((x, y) => y[1] - x[1])[0];
+  const tags = [top ? `<span class="tag" style="background:${MARE_FAM[top[0]][1]}">Mais sentida: ${esc(MARE_FAM[top[0]][0])}</span>` : '', anx ? `<span class="tag warn">${anx} crise(s) de ansiedade</span>` : reg ? '<span class="tag ok">Sem crises de ansiedade</span>' : '', conf ? `<span class="tag bad">${conf} conflito(s)</span>` : reg ? '<span class="tag ok">Sem conflitos</span>' : ''].join('');
+  const body = reg ? head + emoRow + healthRow + scaleRows + `<div style="margin-top:10px">${tags}</div><p class="muted" style="font-size:11px;margin:6px 0 0">${reg} de ${days.filter(d => d <= t0).length} dias registrados</p>` : empty('Nenhum registro no Maré nesta semana.') + `<a class="btn" style="background:var(--sage2)" href="${APPS.mare.url}" target="_blank" rel="noopener">Registrar no Maré ↗</a>`;
+  return card('mare', body, { span, title: 'Maré · semana' });
+}
 function menuCard(d, span = 's4') {
   if (!D.menu) return card('menu', errOf('menu') || empty('Carregando…'), { span });
   const it = menuItems(d), n = nutrition(d);
@@ -805,9 +828,9 @@ function ringSemana(a, b) {
   }).join('');
   return `<section class="card s4"><h2 style="margin-bottom:10px">Metas da semana</h2><div class="wd-row wd-head"><span class="wd-l"></span><span class="wd-dots">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((x, i) => `<b class="${days[i] === t0 ? 'today' : ''}">${x}</b>`).join('')}</span><span class="wd-n"></span></div>${body}<p class="muted" style="font-size:11px;margin:8px 0 0">Sono ${hm(sleepGoal)} · passos ${fmt(STEPS_GOAL)} · água da meta do Gota · déficit pelo Pulso</p></section>`;
 }
-function podioCard(a, b) {
+function podioCard(a, b, span = 's7') {
   const C = D.curadoria, S = D.podio;
-  if (!C && !S) return card('podio', errOf('curadoria', 'podio') || empty('Carregando…'), { span: 's7' });
+  if (!C && !S) return card('podio', errOf('curadoria', 'podio') || empty('Carregando…'), { span });
   const marks = S?.marks || {}, nrm = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const m = new Map([...(C?.events || []), ...(S?.events || [])].map(x => [x.id, x]));
   const picked = k => !!(marks[k]?.want || marks[k]?.todoist);
@@ -821,7 +844,7 @@ function podioCard(a, b) {
   }
   ev.sort((x, y) => x.date.localeCompare(y.date) || String(x.time || '').localeCompare(String(y.time || '')));
   const body = ev.length ? `<div class="list">${ev.map(e => `<div class="li"><span class="dot" style="background:${e.td ? '#d63b3b' : '#d77a4a'}"></span><span class="t"><b>${e.opening ? 'Abertura: ' : ''}${esc(e.title)}</b><small>${esc([e.comp || e.sport, e.result || e.watch].filter(Boolean).join(' · '))}${e.td ? ' · no Todoist' : ''}</small></span><span class="r">${esc(brDay(e.date))}${e.time ? '<br>' + esc(e.time) : ''}</span></div>`).join('')}</div>` : empty('Nada marcado para ver nesta semana. No Pódio, marque "quero ver" ou adicione ao Todoist.');
-  return card('podio', body, { span: 's7', title: 'Pódio · o que vou ver' });
+  return card('podio', body, { span, title: 'Pódio · o que vou ver' });
 }
 let vitBusy = false;
 function vitrolaCard(a) {
@@ -931,7 +954,7 @@ function viewSemana() {
   const [a, b] = rangeOf('semana', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
   ${safe(todoistCard, 'semana', a, b, 's12')}
-  ${agendaCard(a, b, { span: 's5', picker: true })}${safe(podioCard, a, b)}
+  ${agendaCard(a, b, { span: 's4', picker: true })}${safe(podioCard, a, b, 's4')}${safe(mareWeekCard, a, 's4')}
   ${safe(maratonaWeekCard, a, 's3 mrow')}${safe(pipocaWeekCard, a, 's3 mrow')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
   ${safe(vitrolaCard, a)}${safe(etiquetaCard)}${safe(postalCard, a, b)}
   ${safe(ensaioCard, a, b, 's3')}${safe(pulsoCard, a, 's3')}${safe(pautaCard, r, 's3')}${safe(fichCard, r, 's3')}</div>`;
