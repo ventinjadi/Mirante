@@ -634,6 +634,41 @@ function pixelHtml(d) {
   return head + `<div class="kv" style="margin-top:0"><div><small>Hoje</small><b>${hm(total)}</b></div><div><small>Jogos</small><b>${hm(gaming)}</b></div>${avg != null ? `<div><small>Média 7 dias</small><b>${hm(avg)}</b></div>` : ''}</div><div style="margin-top:8px">${apps.slice(0, 5).map(a => { const g = goals.get(a.pkg), over = g && a.min > g; return `<div class="pxrow"><span>${esc(nice(a))}${g ? ` <small class="muted">/ ${hm(g)}</small>` : ''}</span><b style="${over ? 'color:var(--roseI)' : ''}">${hm(a.min)}</b></div>${bar(a.min / max * 100, over ? 'var(--roseI)' : games.has(a.pkg) ? '#8463c4' : undefined)}`; }).join('')}</div>${last ? `<small class="muted">Enviado pelo celular às ${timeOf(last)}</small>` : ''}`;
 }
 
+/* Fichário: tarefas do dia (marcar como feita grava no Fichário, com a mesma trava de versão) */
+async function stateWrite(table, check, fn) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data, error } = await sb.from(table).select('data,updated_at').eq('user_id', user.id).maybeSingle();
+    if (error) throw Error(error.message);
+    if (!data || !check(data.data)) throw Error('Dados em formato inesperado. Nada foi alterado.');
+    const next = structuredClone(data.data); fn(next);
+    const upd = await sb.from(table).update({ data: next, updated_at: new Date().toISOString() }).eq('user_id', user.id).eq('updated_at', data.updated_at).select('updated_at').maybeSingle();
+    if (upd.error) throw Error(upd.error.message);
+    if (upd.data) return next;
+  }
+  throw Error('Os dados foram alterados ao mesmo tempo em outro lugar. Tente de novo.');
+}
+let taskBusy = false;
+async function toggleTask(id, done) {
+  if (taskBusy) return; taskBusy = true;
+  const prev = D.fichario;
+  D.fichario = { ...prev, tasks: (prev.tasks || []).map(t => t.id === id ? { ...t, done } : t) }; render();
+  try { D.fichario = await stateWrite('fichario_state', s => s?.version === 1 && Array.isArray(s.tasks), s => { const t = s.tasks.find(x => x.id === id); if (!t) throw Error('Tarefa não encontrada.'); t.done = done; }); writeCache(); }
+  catch (e) { D.fichario = prev; flash({ ok: false, m: 'Não consegui atualizar a tarefa: ' + e.message }); }
+  taskBusy = false; render();
+}
+function fichTasksCard(d, span = 's6') {
+  if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span, title: 'Fichário · tarefas do dia' });
+  const F = fich(), subj = id => (F.F.subjects || []).find(x => x.id === id)?.title || '', col = id => F.topics.find(t => t.id === id)?.color || '#8c716a';
+  const tasks = (F.F.tasks || []).filter(t => t.day === d || (t.due === d && !t.day));
+  const late = (F.F.tasks || []).filter(t => !t.done && !tasks.includes(t) && ((t.due && t.due < d) || (t.day && t.day < d && t.week === monday(d))));
+  const ord = [...tasks].sort((a, b) => (a.done - b.done) || String(a.title).localeCompare(String(b.title)));
+  const done = tasks.filter(t => t.done), est = sum(tasks.map(t => t.est || 0)), estLeft = sum(tasks.filter(t => !t.done).map(t => t.est || 0)), studied = F.minutes(null, d, d);
+  const row = t => `<label class="task${t.done ? ' done' : ''}"><input type="checkbox" data-act="task" data-id="${esc(t.id)}"${t.done ? ' checked' : ''}${taskBusy ? ' disabled' : ''}><span class="t"><b>${esc(t.title)}</b><small><span style="color:${esc(col(t.topic))}">●</span> ${esc(F.name(t.topic))}${t.subject && subj(t.subject) ? ' · ' + esc(subj(t.subject)) : ''}${t.due && t.due !== d ? ' · prazo ' + br(t.due) : t.due === d ? ' · prazo hoje' : ''}</small></span><span class="est">${t.est ? '⏱ ' + hm(t.est) : '<span class="muted">sem tempo</span>'}</span></label>`;
+  const head = tasks.length ? `<div class="kv" style="margin-top:0"><div><small>Concluídas</small><b>${done.length} de ${tasks.length}</b></div><div><small>Tempo previsto</small><b>${est ? hm(est) : '—'}</b></div><div><small>Falta</small><b>${est ? hm(estLeft) : '—'}</b></div><div><small>Estudado hoje</small><b>${hm(studied)}</b></div></div>${bar(pct(done.length, tasks.length))}` : '';
+  const body = tasks.length ? `<div class="tasks">${ord.map(row).join('')}</div>` : empty(d === today() ? 'Nenhuma tarefa planejada para hoje.' : 'Nenhuma tarefa planejada neste dia.');
+  const lateH = late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.slice(0, 4).map(row).join('')}</div>` : '';
+  return card('fichario', head + body + lateH + (tasks.some(t => !t.est) ? `<p class="muted" style="font-size:12px;margin:8px 0 0">O tempo previsto de cada tarefa se define no Fichário, ao editar a tarefa.</p>` : ''), { span, title: 'Fichário · tarefas do dia' });
+}
 function camarimCard(d) {
   if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'));
   const byId = Object.fromEntries(D.camarim.map(r => [r.id, r.data || {}]));
@@ -660,7 +695,7 @@ function viewDia() {
   ${safe(acervoCard, d, 's8')}${safe(lastPostCard, d, 's4 tall')}${agendaCard(d, d)}${safe(camarimCard, d)}
   ${safe(ringDia, d)}${safe(leituraTile, d)}${safe(estudoTile, d)}
   ${safe(menuCard, d, 's4')}${safe(degrauCard, d)}${safe(ritmoCard, d)}
-  ${safe(estanteCard, d, 's6')}${safe(fichCard, d, 's6')}</div>`;
+  ${safe(fichTasksCard, d, 's6')}${safe(estanteCard, d, 's6')}</div>`;
 }
 
 
@@ -1128,6 +1163,7 @@ document.addEventListener('click', async e => {
   if (act === 'cal-connect') connectCal();
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();
+  if (act === 'task') toggleTask(a.dataset.id, a.checked);
   if (act === 'ag-day') { AGSEL[a.dataset.week] = a.dataset.day; render(); }
   if (act === 'inbox-toggle') { INBOX.open = !INBOX.open; render(); }
   if (act === 'pin-swap') swapPin(a.dataset.day, a.dataset.cur);
