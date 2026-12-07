@@ -787,13 +787,23 @@ function pautaStatus(r) {
     return { c, g, done, plan };
   });
 }
+const STEPS_GOAL = 8000;
 function ringSemana(a, b) {
-  const r = refIn(a, b), parts = [];
-  (pautaStatus(r) || []).filter(x => x.g.period === 'week').forEach(x => parts.push(Math.min(1, x.done / x.g.target)));
-  if (D.fichario) fich().goals(r).filter(g => g.per === 'week').forEach(g => parts.push(g.p));
-  (degrau(r) || []).forEach(x => { if (x.weekly) parts.push(Math.min(1, x.weekDone / x.times)); });
-  const p = parts.length ? sum(parts) / parts.length * 100 : null;
-  return `<section class="card s4 ringcard"><h2 style="margin-bottom:12px">Metas da semana</h2>${ring(p, parts.length + ' metas semanais', 'Pauta, Fichário e hábitos semanais do Degrau.')}</section>`;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(a, i)), t0 = today();
+  const sleepGoal = (D.degrau?.habits || []).find(h => h.source === 'pausa-sono' && !h.archived)?.target || 330;
+  const waterHabit = (D.degrau?.habits || []).find(h => h.source === 'gota-agua' && !h.archived)?.target || 0;
+  const rows = [
+    ['🌙', 'Sono', '#8463c4', d => { const m = pausaDay(d).min; return m == null ? null : m / sleepGoal; }, hm(sleepGoal)],
+    ['👟', 'Passos', '#c9921a', d => { const st = num(D.ritmo?.daily?.[d]?.steps); return st == null ? null : st / STEPS_GOAL; }, fmt(STEPS_GOAL)],
+    ['💧', 'Água', '#3f74b5', d => { const G = gotaDay(d), g = G.goal || waterHabit; return !g ? null : G.ml / g; }, null],
+    ['🔥', 'Déficit', '#d63b3b', d => { const B = pulsoBalance(d); return B.provisional == null ? null : B.provisional > 0 ? 1 : 0.3; }, 'kcal']
+  ];
+  const body = rows.map(([e, n, c, f]) => {
+    let ok = 0;
+    const dots = days.map(d => { if (d > t0) return `<i class="fut" title="${esc(brDay(d))}"></i>`; let v = null; try { v = f(d); } catch { } if (v != null && v >= 1) ok++; const cls = v == null ? 'nd' : v >= 1 ? 'ok' : v >= .6 ? 'half' : 'low'; return `<i class="${cls}" title="${esc(brDay(d))}${v == null ? ' · sem registro' : n === 'Déficit' ? (v >= 1 ? ' · em déficit' : ' · sem déficit') : ' · ' + Math.round(v * 100) + '%'}"></i>`; }).join('');
+    return `<div class="wd-row" style="--c:${c}"><span class="wd-l">${e} ${n}</span><span class="wd-dots">${dots}</span><span class="wd-n">${ok}/${Math.min(7, days.filter(d => d <= t0).length)}</span></div>`;
+  }).join('');
+  return `<section class="card s4"><h2 style="margin-bottom:10px">Metas da semana</h2><div class="wd-row wd-head"><span class="wd-l"></span><span class="wd-dots">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((x, i) => `<b class="${days[i] === t0 ? 'today' : ''}">${x}</b>`).join('')}</span><span class="wd-n"></span></div>${body}<p class="muted" style="font-size:11px;margin:8px 0 0">Sono ${hm(sleepGoal)} · passos ${fmt(STEPS_GOAL)} · água da meta do Gota · déficit pelo Pulso</p></section>`;
 }
 function podioCard(a, b) {
   const C = D.curadoria, S = D.podio;
