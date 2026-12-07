@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="10">
+<meta name="mirante-version" content="11">
 <meta name="theme-color" content="#eef1ea">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -142,6 +142,9 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .pin{display:block;border-radius:14px;overflow:hidden;background:var(--sage3)}.pin img{display:block;width:100%;max-height:520px;object-fit:contain}
 .emos{display:flex;flex-direction:column;gap:8px}.emo{background:color-mix(in srgb,var(--fam) 45%,#fff);border-left:5px solid var(--fam);border-radius:12px;padding:10px 12px}.emo b{display:block;font-family:var(--serif);font-size:20px;font-weight:600}.emo small{color:#5a6158}
 .scales{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-top:12px}.scale5{display:flex;flex-direction:column;font-size:12.5px}.scale5>span:first-child{color:var(--muted)}.scale5 .dots{display:flex;gap:4px;margin:3px 0}.scale5 .dots i{width:18px;height:8px;border-radius:9px;background:#e8ece5}.scale5 small{font-size:11.5px;color:#5a6158}
+.spend-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.spend-btns button{padding:6px 12px;border-radius:99px;font-size:13px;background:var(--butter);border-color:transparent}.spend-btns button.primary{background:var(--sage);color:#fff}
+dialog#dlg{border:0;border-radius:20px;padding:22px;width:min(440px,calc(100% - 24px));box-shadow:0 20px 60px #2f3b3340}dialog#dlg::backdrop{background:#2f3b3366}
+.dform label{display:block;font-size:13px;color:var(--muted);margin-top:10px}.dform input,.dform select{display:block;width:100%;margin-top:4px;padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:var(--sage3);color:var(--ink)}.dform .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dform [hidden]{display:none!important}
 .quote2{font-family:var(--serif);font-size:16px;line-height:1.4;padding:10px 0;border-top:1px solid var(--line)}
 .quote2:first-child,.hd+.pinfull{position:relative;padding:0;overflow:hidden;border:0;min-height:240px;background:var(--sage3);display:block}.pinfull img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}.pinfull{cursor:pointer;touch-action:manipulation;user-select:none}.pinfull.editing{cursor:grab;outline:3px solid var(--sage);outline-offset:-3px}.pinfull.editing img{cursor:grab;touch-action:none}.pinbar{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}.pinbar button{padding:6px 12px;font-size:13px;border-radius:99px;border:0;box-shadow:0 2px 8px #0002}
 .pinlabel{position:absolute;left:12px;top:12px;background:#fffffff0;border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:600;color:var(--ink)}
@@ -217,8 +220,9 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
   <div id="notice"></div><div id="view"></div>
  </main>
  <nav class="mtabs" id="mtabs"></nav>
+ <dialog id="dlg"></dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

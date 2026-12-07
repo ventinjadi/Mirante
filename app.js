@@ -509,10 +509,11 @@ function viewDia() {
   return `<div class="grid">${safe(heroDia, d)}${safe(pinCard, d, true)}${safe(tilesDia, d)}${safe(ringDia, d)}
   ${safe(leituraTile, d)}${safe(estudoTile, d)}${quickDia()}
   ${agendaCard(d, d)}${safe(camarimCard, d)}${safe(mareCard, d)}
-  ${safe(menuCard, d, 's6')}${safe(degrauCard, d, 's6')}
-  ${safe(ritmoCard, d, 's6')}${safe(fichCard, d, 's6')}
-  ${safe(estanteCard, d, 's6')}${safe(acervoCard, d, 's6')}</div>`;
+  ${safe(bolsoCard_, d)}${safe(menuCard, d, 's6')}
+  ${safe(degrauCard, d)}${safe(ritmoCard, d)}${safe(estanteCard, d)}
+  ${safe(fichCard, d, 's6')}${safe(acervoCard, d, 's6')}</div>`;
 }
+
 
 
 
@@ -807,6 +808,91 @@ async function undoWater(u) {
   flash({ ok: true, m: 'Registro de água desfeito.' });
 }
 
+/* ---------- Bolso: gastos do dia (grava no Bolso no mesmo formato e com a mesma trava de versão) ---------- */
+const BOLSO_METHODS = [['pix', 'Pix'], ['debit', 'Débito'], ['credit', 'Crédito'], ['cash', 'Dinheiro'], ['boleto', 'Boleto'], ['benefit', 'Vale-alimentação'], ['other', 'Outro']];
+const methodName = m => (BOLSO_METHODS.find(x => x[0] === m) || [, m || ''])[1];
+const brl = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const bolsoValid = s => s?.version === 1 && Array.isArray(s.tx) && Array.isArray(s.accounts) && Array.isArray(s.cards) && Array.isArray(s.categories);
+const bolsoAcc = (S, id) => { const a = (S.accounts || []).find(x => x.id === id); return a ? ((S.banks || []).find(b => b.id === a.bank)?.name || '') + ' · ' + a.name : ''; };
+const bolsoCard = (S, id) => { const a = (S.cards || []).find(x => x.id === id); return a ? ((S.banks || []).find(b => b.id === a.bank)?.name || '') + ' · ' + a.name : ''; };
+function bolsoCats(S) {
+  const since = addDays(today(), -60), n = {};
+  (S.tx || []).filter(t => t.kind === 'expense' && t.date >= since).forEach(t => n[t.category] = (n[t.category] || 0) + 1);
+  return [...(S.categories || [])].sort((a, b) => (n[b] || 0) - (n[a] || 0));
+}
+function bolsoCard_(d, span = 's6') {
+  const S = D.bolso; if (!S) return card('bolso', errOf('bolso') || empty('Carregando…'), { span, title: 'Gastos do dia' });
+  const xs = (S.tx || []).filter(t => t.kind === 'expense' && t.date === d);
+  const tot = sum(xs.map(t => t.amount)), quick = bolsoCats(S).slice(0, 5);
+  const list = xs.length ? `<div class="list">${xs.map(t => `<div class="li"><span class="dot" style="background:#b48a2c"></span><span class="t"><b>${esc(t.desc || t.category)}</b><small>${esc([t.category, methodName(t.method), t.method === 'credit' ? bolsoCard(S, t.card) + (t.installments > 1 ? ' · ' + t.installments + 'x' : '') : bolsoAcc(S, t.account)].filter(Boolean).join(' · '))}</small></span><span class="r"><b style="color:var(--ink)">${brl(t.amount)}</b></span></div>`).join('')}</div>` : empty(d === today() ? 'Nenhum gasto registrado hoje.' : 'Nenhum gasto neste dia.');
+  const btns = d <= today() ? `<div class="spend-btns"><button class="primary" data-act="spend" data-cat="">+ Novo gasto</button>${quick.map(c => `<button data-act="spend" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : '';
+  return card('bolso', `<div class="big">${brl(tot)} <small>${xs.length ? 'em ' + xs.length + ' gasto(s)' : ''}</small></div>${btns}<div style="margin-top:8px">${list}</div>`, { span, title: 'Gastos do dia' });
+}
+function spendForm(cat) {
+  const S = D.bolso; if (!S) return;
+  const d = view === 'dia' && ref <= today() ? ref : today();
+  let last = {}; try { last = JSON.parse(localStorage.getItem('mirante-bolso-last') || '{}'); } catch { }
+  const accs = S.accounts || [], cards = S.cards || [];
+  const method = last.method && (last.method !== 'credit' || cards.length) ? last.method : 'pix';
+  const opt = (arr, sel) => arr.map(([v, t]) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const dlg = $('dlg');
+  dlg.innerHTML = `<form method="dialog" id="spendForm" class="dform"><h2>Novo gasto</h2><p class="muted" style="margin:2px 0 10px">Vai direto para o Bolso.</p>
+  <label>Descrição<input name="desc" required maxlength="120" placeholder="Ex.: almoço"></label>
+  <div class="row2"><label>Valor (R$)<input name="amount" required inputmode="decimal" placeholder="0,00"></label><label>Data<input name="date" type="date" required value="${d}" max="${today()}"></label></div>
+  <label>Categoria<select name="category">${opt(bolsoCats(S).map(c => [c, c]), cat || last.category || 'Outros')}</select></label>
+  <label>Forma de pagamento<select name="method">${opt(BOLSO_METHODS.filter(m => m[0] !== 'credit' || cards.length), method)}</select></label>
+  <label class="f-acc">Conta de origem<select name="account">${opt(accs.map(a => [a.id, bolsoAcc(S, a.id)]), last.account)}</select></label>
+  <div class="row2 f-card"><label>Cartão<select name="card">${opt(cards.map(c => [c.id, bolsoCard(S, c.id)]), last.card)}</select></label><label>Parcelas<input name="installments" type="number" min="1" max="120" value="1"></label></div>
+  <div class="err" id="spendErr"></div>
+  <div class="setrow" style="justify-content:flex-end;margin-top:12px"><button type="button" data-act="dlg-close">Cancelar</button><button class="primary" id="spendSave" type="submit">Salvar no Bolso</button></div></form>`;
+  const f = $('spendForm'), sync = () => { const cr = f.method.value === 'credit'; f.querySelector('.f-acc').hidden = cr; f.querySelector('.f-card').hidden = !cr; };
+  f.method.onchange = sync; sync();
+  if (!accs.length && !cards.length) $('spendErr').textContent = 'Cadastre uma conta no Bolso antes de registrar gastos.';
+  f.onsubmit = e => { e.preventDefault(); saveSpend(f); };
+  dlg.showModal(); setTimeout(() => f.desc.focus(), 50);
+}
+const shiftM = (m, n) => { const [y, k] = m.split('-').map(Number), x = new Date(y, k - 1 + n, 1); return x.getFullYear() + '-' + pad(x.getMonth() + 1); };
+async function bolsoWrite(fn) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data, error } = await sb.from('bolso_state').select('data,updated_at').eq('user_id', user.id).maybeSingle();
+    if (error) throw Error(error.message);
+    if (!data || !bolsoValid(data.data)) throw Error('Não encontrei os dados do Bolso em um formato compatível. Nada foi alterado.');
+    const next = structuredClone(data.data); fn(next);
+    const upd = await sb.from('bolso_state').update({ data: next, updated_at: new Date().toISOString() }).eq('user_id', user.id).eq('updated_at', data.updated_at).select('updated_at').maybeSingle();
+    if (upd.error) throw Error(upd.error.message);
+    if (upd.data) { D.bolso = next; writeCache(); return; }
+  }
+  throw Error('O Bolso foi alterado ao mesmo tempo em outro lugar. Tente de novo.');
+}
+async function saveSpend(f) {
+  const err = $('spendErr'), btn = $('spendSave'); err.textContent = '';
+  try {
+    const S = D.bolso, raw = String(f.amount.value).replace(/[R$\s]/g, '');
+    const norm = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
+    const amount = Math.round(Number(norm) * 100);
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw Error('Informe um valor positivo.');
+    const desc = f.desc.value.trim(); if (!desc) throw Error('Descrição obrigatória.');
+    const date = f.date.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error('Data inválida.');
+    const method = f.method.value, credit = method === 'credit';
+    const t = { kind: 'expense', amount, method, category: f.category.value, account: credit ? '' : f.account.value, card: credit ? f.card.value : '', box: '', to: '', installments: 1, desc, date, recKey: '' };
+    if (credit) {
+      const c = (S.cards || []).find(x => x.id === t.card); if (!c) throw Error('Selecione um cartão.');
+      const n = Number(f.installments.value); if (!Number.isInteger(n) || n < 1 || n > 120) throw Error('Parcelas entre 1 e 120.');
+      t.installments = n; t.firstMonth = shiftM(date.slice(0, 7), (+date.slice(8) > +c.close ? 1 : 0) + (+c.due <= +c.close ? 1 : 0));
+    } else if (!(S.accounts || []).some(a => a.id === t.account)) throw Error('Selecione uma conta.');
+    t.id = crypto.randomUUID ? crypto.randomUUID() : 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    btn.disabled = true; btn.textContent = 'Salvando…';
+    await bolsoWrite(s => s.tx.push(t));
+    try { localStorage.setItem('mirante-bolso-last', JSON.stringify({ method, account: t.account || undefined, card: t.card || undefined, category: t.category })); } catch { }
+    $('dlg').close();
+    flash({ ok: true, m: brl(amount) + ' em ' + t.category + ' registrado no Bolso.', undoSpend: t.id });
+  } catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = 'Salvar no Bolso'; }
+}
+async function undoSpend(id) {
+  try { await bolsoWrite(s => { s.tx = s.tx.filter(t => t.id !== id); }); flash({ ok: true, m: 'Gasto removido do Bolso.' }); }
+  catch (e) { flash({ ok: false, m: 'Não consegui desfazer: ' + e.message }); }
+}
+
 /* ---------- render ---------- */
 function greet() {
   const h = new Date().getHours(), n = (D.astral?.profile?.name || user?.user_metadata?.full_name || '').split(' ')[0];
@@ -825,7 +911,7 @@ function render() {
   $('ctrl').style.visibility = view === 'apps' ? 'hidden' : '';
   $('range').textContent = view === 'apps' ? '' : rangeLabel(view, ref);
   const y = scrollY;
-  $('notice').innerHTML = notice ? `<div class="notice ${notice.ok ? 'ok' : 'bad'}"><span>${esc(notice.m)}</span>${notice.undo ? `<button data-act="water-undo">Desfazer</button>` : ''}<button class="ghost" data-act="notice-close" aria-label="Fechar">✕</button></div>` : '';
+  $('notice').innerHTML = notice ? `<div class="notice ${notice.ok ? 'ok' : 'bad'}"><span>${esc(notice.m)}</span>${notice.undo ? `<button data-act="water-undo">Desfazer</button>` : ''}${notice.undoSpend ? `<button data-act="spend-undo">Desfazer</button>` : ''}<button class="ghost" data-act="notice-close" aria-label="Fechar">✕</button></div>` : '';
   $('view').innerHTML = view === 'dia' ? viewDia() : view === 'semana' ? viewSemana() : view === 'mes' ? viewMes() : view === 'apps' ? viewApps() : viewLongo(view);
   scrollTo(0, y);
 }
@@ -838,6 +924,9 @@ document.addEventListener('click', async e => {
   if (act === 'cal-connect') connectCal();
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();
+  if (act === 'spend') spendForm(a.dataset.cat);
+  if (act === 'spend-undo') { const id = notice?.undoSpend; notice = null; undoSpend(id); }
+  if (act === 'dlg-close') $('dlg').close();
   if (act === 'pin-cancel') { pinEdit = null; render(); }
   if (act === 'pin-reset' && pinEdit) { pinEdit.x = 50; pinEdit.y = 50; render(); }
   if (act === 'water') addWater(Number(a.dataset.ml) || 250);
