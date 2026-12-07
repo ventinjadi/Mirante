@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="74">
+<meta name="mirante-version" content="75">
 <meta name="theme-color" content="#fff8f0">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -136,6 +136,7 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .mw-row{display:grid;grid-template-columns:72px repeat(7,1fr);align-items:center;justify-items:center;padding:4px 0}.mw-row>.mw-l,.mw-row>span:first-child{justify-self:start;font-size:12px;font-weight:600;color:var(--ink)}.mw-head b{font-size:10.5px;color:var(--muted);font-weight:600}.mw-head b.today{color:var(--sage)}.mw-emo{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px #0000000f}.mw-dot{width:13px;height:13px;border-radius:50%}.mw-emo.nd,.mw-dot.nd{background:#f4ede8;box-shadow:none}.mw-emo.fut,.mw-dot.fut{background:transparent;box-shadow:inset 0 0 0 1.5px #eadbd3}.mw-h{font-size:15px;line-height:1}
 .bw-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;height:70px;align-items:end;margin:4px 0 12px}.bw-bar{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}.bw-bar i{width:100%;max-width:26px;background:#e8cf8f;border-radius:6px 6px 3px 3px;min-height:0}.bw-bar.today i{background:#b48a2c}.bw-bar small{font-size:10px;color:var(--muted)}.bw-bar.today small{color:var(--sage);font-weight:700}
 .bw-uber,.bw-cat{border-radius:12px;margin-bottom:6px}.bw-uber{background:var(--sage3);padding:8px 11px}.bw-uber summary,.bw-cat summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px}.bw-uber summary::-webkit-details-marker,.bw-cat summary::-webkit-details-marker{display:none}.bw-uber summary span,.bw-cat summary span{font-size:13.5px;font-weight:600}.bw-uber summary b,.bw-cat summary b{font-size:14px}.bw-uber summary small,.bw-cat summary small{grid-column:1/-1;font-size:11.5px;color:var(--muted)}.bw-cat{padding:6px 2px;border-top:1px solid var(--line);border-radius:0}.bw-cat summary .bar{grid-column:1/-1;margin:2px 0 0}.bw-cats{margin-top:8px}.bw-li{display:flex;justify-content:space-between;gap:8px;padding:6px 0 4px 10px;font-size:13px;border-left:2px solid #e8cf8f;margin:4px 0 0 2px}.bw-li small{display:block;font-size:11px;color:var(--muted)}.bw-li b{white-space:nowrap;font-weight:600}
+.aw-goal{display:flex;gap:10px;align-items:center;background:var(--sage3);border-radius:12px;padding:9px 11px;margin-bottom:8px}.aw-goal.ok{background:#e4f1e4}.aw-ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;font-weight:700;color:var(--muted);flex:none}.aw-goal.ok .aw-ic{background:#4f8a5f;color:#fff}.aw-goal b{display:block;font-size:13.5px}.aw-goal small{font-size:12px;color:var(--muted)}
 .mhead{font-size:13px;margin-bottom:10px}.mhead .bar{margin-top:6px}
 .mweeks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .pfilms{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}.pfilm{display:flex;flex-direction:column;gap:3px;text-decoration:none;color:inherit;min-width:0}.pfilm img,.pfilm .nocov{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:var(--sage2);display:grid;place-items:center;font-size:26px;box-shadow:0 3px 10px #3b222020}.pfilm b{font-size:12.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pfilm small{font-size:11px;color:var(--muted)}.pfilm.done img{opacity:.55;filter:grayscale(.4)}.pfilm.done b{text-decoration:line-through;color:#6f625e;font-weight:500}.mweek{display:flex;gap:9px;align-items:flex-start;background:var(--sage3);border-radius:12px;padding:8px;text-decoration:none;color:inherit}.mweek img,.mweek .nocov{width:40px;height:60px;border-radius:7px;object-fit:cover;flex:none;background:var(--sage2);display:grid;place-items:center}.mweek .t{min-width:0;display:flex;flex-direction:column;gap:3px}.mweek b{font-size:13px}.mweek small{display:flex;flex-wrap:wrap;gap:3px;font-size:11px;color:var(--muted)}.mweek small i{font-style:normal;background:#fff;border-radius:5px;padding:0 5px}.mweek small i.ok{text-decoration:line-through;color:#8a7a76}.mweek .st{display:block}.mweek.done b{text-decoration:line-through;color:#6f625e;font-weight:500}
@@ -278,6 +279,6 @@ dialog#dlg{border:0;border-radius:20px;padding:22px;width:min(440px,calc(100% - 
  <dialog id="dlg"></dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=74"></script>
+<script src="app.js?v=75"></script>
 </body>
 </html>

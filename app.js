@@ -615,6 +615,20 @@ function acervoCard(d, span = 's4') {
   <div style="margin-top:10px"><small>Acervo antigo</small>${bar(pct(tr, tot))}<small>${fmt(tr)} de ${fmt(tot)} e-mails tratados</small></div>`, { span });
 }
 
+function acervoWeekCard(a, span = 's4') {
+  const S = D.acervo, T = 'Acervo · metas da semana'; if (!S) return card('acervo', errOf('acervo') || empty('Carregando…'), { span, title: T });
+  const days = Array.from({ length: 7 }, (_, i) => addDays(a, i)), t0 = today();
+  const old = k => S.backlog?.start && k >= S.backlog.start ? Number(S.backlog.days?.[k] || 0) : Number(S.entries?.[k] || 0);
+  const keys = [...new Set([...Object.keys(S.entries || {}), ...Object.keys(S.backlog?.days || {})])];
+  const wk = sum(keys.filter(k => k >= a && k <= days[6]).map(old)), goal = num(S.goal) || 0, hit = goal && wk >= goal;
+  let zer = 0, past = 0;
+  const dots = days.map(d => { if (d > t0) return `<i class="fut" title="${esc(brDay(d))}"></i>`; past++; const x = acervoDay(S, d); if (!x) return `<i class="nd" title="${esc(brDay(d))} · sem triagem registrada"></i>`; const pend = Math.max(0, num(x.received) - num(x.treated)); if (!pend) zer++; return `<i class="${pend ? 'low' : 'ok'}" title="${esc(brDay(d))} · ${pend ? pend + ' sem triar' : 'caixa zerada'}"></i>`; }).join('');
+  const box = (ok, title, sub) => `<div class="aw-goal ${ok ? 'ok' : ''}"><span class="aw-ic">${ok ? '✓' : '…'}</span><span><b>${title}</b><small>${sub}</small></span></div>`;
+  const body = (goal ? box(hit, hit ? 'Meta de antigos batida' : 'Meta de antigos', `${fmt(wk)} de ${fmt(goal)} e-mails antigos${hit ? '' : ' · faltam ' + fmt(goal - wk)}`) : '')
+    + box(past && zer === past, zer === past && past ? 'Caixa zerada todo dia' : 'Caixa zerada', `${zer} de ${past} dia(s) com tudo triado`)
+    + `<div class="wd-row wd-head" style="grid-template-columns:1fr"><span class="wd-dots">${days.map(d => `<b class="${d === t0 ? 'today' : ''}">${SEM[pd(d).getDay()].slice(0, 1).toUpperCase()}</b>`).join('')}</span></div><div class="wd-row" style="grid-template-columns:1fr;--c:#4f8a5f"><span class="wd-dots">${dots}</span></div>`;
+  return card('acervo', body, { span, title: T });
+}
 function fichCard(d, span = 's4') {
   if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span });
   const F = fich(), G = F.goals(d);
@@ -958,7 +972,7 @@ function viewSemana() {
   ${safe(maratonaWeekCard, a, 's3 mrow')}${safe(pipocaWeekCard, a, 's3 mrow')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
   ${safe(bolsoWeekCard, a)}${safe(vitrolaCard, a)}${safe(etiquetaCard)}
   ${safe(postalCard, a, b)}${safe(ensaioCard, a, b, 's4')}${safe(pulsoCard, a, 's4')}
-  ${safe(pautaCard, r, 's4')}${safe(fichCard, r, 's8')}</div>`;
+  ${safe(pautaCard, r, 's4')}${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}</div>`;
 }
 
 /* ---------- MÊS e períodos longos ---------- */
