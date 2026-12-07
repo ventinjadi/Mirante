@@ -629,6 +629,44 @@ function acervoWeekCard(a, span = 's4') {
     + `<div class="wd-row wd-head" style="grid-template-columns:1fr"><span class="wd-dots">${days.map(d => `<b class="${d === t0 ? 'today' : ''}">${SEM[pd(d).getDay()].slice(0, 1).toUpperCase()}</b>`).join('')}</span></div><div class="wd-row" style="grid-template-columns:1fr;--c:#4f8a5f"><span class="wd-dots">${dots}</span></div>`;
   return card('acervo', body, { span, title: T });
 }
+function weekBars(a, vals, fmtv, color) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(a, i)), mx = Math.max(1, ...vals.map(v => v || 0));
+  return `<div class="bw-bars" style="--bc:${color}">${days.map((d, i) => `<div class="bw-bar${d === today() ? ' today' : ''}" title="${esc(brDay(d))} · ${vals[i] == null ? 'sem registro' : fmtv(vals[i])}"><i style="height:${vals[i] ? Math.max(6, vals[i] / mx * 100) : 0}%"></i><small>${SEM[pd(d).getDay()].slice(0, 1).toUpperCase()}</small></div>`).join('')}</div>`;
+}
+function pixelWeekCard(a, span = 's6') {
+  const T = 'Pixel · semana'; if (!D.pixelDays) return card('pixel', errOf('pixelDays') || empty('Carregando…'), { span, title: T });
+  const days = Array.from({ length: 7 }, (_, i) => addDays(a, i));
+  const ent = D.pixelEntries || [], games = new Map(ent.filter(e => e.kind === 'game').map(e => [e.data?.package, e.data?.name])), goals = new Map(ent.filter(e => e.kind === 'goal').map(e => [e.data?.package, Number(e.data?.minutes)]));
+  const dayTot = d => { const r = D.pixelDays.filter(x => x.day === d); return r.length ? sum(r.map(x => x.total)) : null; };
+  const vals = days.map(dayTot), had = vals.filter(v => v != null), tot = sum(had), avg = had.length ? tot / had.length : null;
+  const prevV = days.map(d => dayTot(addDays(d, -7))).filter(v => v != null), prevAvg = prevV.length ? sum(prevV) / prevV.length : null;
+  if (!had.length) return card('pixel', empty('O celular ainda não enviou o tempo de tela desta semana.'), { span, title: T });
+  const m = new Map(), perDay = {};
+  D.pixelDays.filter(x => x.day >= a && x.day <= days[6]).forEach(r => (r.apps || []).forEach(x => { const o = m.get(x.package) || { pkg: x.package, name: x.name, min: 0 }; o.min += Number(x.minutes) || 0; m.set(x.package, o); const k = x.package + '|' + r.day; perDay[k] = (perDay[k] || 0) + (Number(x.minutes) || 0); }));
+  const apps = [...m.values()].sort((x, y) => y.min - x.min), mx = apps[0]?.min || 1;
+  const nice = x => games.get(x.pkg) || String(x.name || x.pkg).replace(/^\w/, c => c.toUpperCase());
+  const gaming = sum(apps.filter(x => games.has(x.pkg)).map(x => x.min));
+  const goalRows = [...goals.entries()].filter(([, g]) => g > 0).map(([pkg, g]) => { const ds = days.filter((d, i) => vals[i] != null), ok = ds.filter(d => (perDay[pkg + '|' + d] || 0) <= g).length; const ap = apps.find(x => x.pkg === pkg) || { pkg, name: pkg }; return `<span class="tag ${ok === ds.length ? 'ok' : 'warn'}">${esc(nice(ap))}: meta em ${ok}/${ds.length} dias</span>`; }).join('');
+  const body = `<div class="kv" style="margin-top:0"><div><small>Média por dia</small><b>${hm(avg)}</b></div><div><small>Na semana</small><b>${hm(tot)}</b></div><div><small>Jogos</small><b>${hm(gaming)}</b></div></div>`
+    + (prevAvg != null ? `<p class="muted" style="font-size:12px;margin:6px 0 0">${Math.abs(avg - prevAvg) < 5 ? 'Parecido com a semana passada' : hm(Math.abs(avg - prevAvg)) + ' por dia ' + (avg > prevAvg ? 'a mais' : 'a menos') + ' que a semana passada'}</p>` : '')
+    + weekBars(a, vals, hm, '#8463c4')
+    + apps.slice(0, 5).map(x => `<div class="pxrow"><span>${esc(nice(x))}</span><b>${hm(x.min)}</b></div><div class="bar" style="margin:2px 0 7px"><i style="width:${x.min / mx * 100}%;background:#8463c4"></i></div>`).join('')
+    + (goalRows ? `<div style="margin-top:6px">${goalRows}</div>` : '');
+  return card('pixel', body, { span, title: T });
+}
+function estanteWeekCard(a, span = 's6') {
+  const T = 'Estante · semana'; if (!D.lume) return card('estante', errOf('lume') || empty('Carregando…'), { span, title: T });
+  const S = estante(), days = Array.from({ length: 7 }, (_, i) => addDays(a, i)), b = days[6];
+  const vals = days.map(d => sum(S.logs.filter(l => l.date === d).map(l => +l.pages || 0)));
+  const tot = sum(vals), goal = sum(S.plans.filter(p => p.date >= a && p.date <= b).map(p => +p.pages || 0));
+  const goalDone = sum(S.plans.filter(p => p.date >= a && p.date <= b).map(p => Math.min(+p.pages || 0, S.actual(p.bookId, p.date))));
+  const ids = [...new Set([...S.logs.filter(l => l.date >= a && l.date <= b).map(l => l.bookId), ...S.plans.filter(p => p.date >= a && p.date <= b).map(p => p.bookId)])];
+  const daysRead = vals.filter(v => v > 0).length;
+  const books = ids.map(id => { const bk = S.books[id]; if (!bk) return ''; const wkp = sum(S.logs.filter(l => l.bookId === id && l.date >= a && l.date <= b).map(l => +l.pages || 0)), totp = S.total(id), cover = safeUrl(bk.cover); return `<div class="book">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" style="width:44px;height:66px">` : `<span class="nocover" style="width:44px;height:66px;font-size:20px">${esc((bk.title || '?').slice(0, 1))}</span>`}<div class="t"><b>${esc(bk.title)}</b><small>${esc(bk.author || '')}</small><div class="bk-goal"><span>Nesta semana</span><b>${wkp} pág.</b></div>${bk.pages ? bar(pct(totp, bk.pages), '#c9921a') + `<small>Página ${totp} de ${bk.pages} · ${Math.round(pct(totp, bk.pages))}%${totp >= bk.pages ? ' · terminado ✓' : ''}</small>` : ''}</div></div>`; }).join('');
+  const body = `<div class="kv" style="margin-top:0"><div><small>Páginas na semana</small><b>${tot}</b></div><div><small>Meta da semana</small><b>${goal ? goalDone + ' / ' + goal : '—'}</b></div><div><small>Dias lendo</small><b>${daysRead} de 7</b></div></div>${goal ? `<div style="margin-top:8px">${bar(pct(goalDone, goal), '#c9921a')}<small>${goalDone >= goal ? 'Meta da semana batida ✓' : 'Faltam ' + (goal - goalDone) + ' páginas das metas diárias'}</small></div>` : ''}`
+    + weekBars(a, vals.map(v => v || null), v => v + ' pág.', '#c9921a') + (books ? `<div class="books">${books}</div>` : empty('Nenhuma leitura registrada nesta semana.'));
+  return card('estante', body, { span, title: T });
+}
 function fichCard(d, span = 's4') {
   if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span });
   const F = fich(), G = F.goals(d);
@@ -972,7 +1010,8 @@ function viewSemana() {
   ${safe(maratonaWeekCard, a, 's3 mrow')}${safe(pipocaWeekCard, a, 's3 mrow')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
   ${safe(bolsoWeekCard, a)}${safe(vitrolaCard, a)}${safe(etiquetaCard)}
   ${safe(postalCard, a, b)}${safe(ensaioCard, a, b, 's4')}${safe(pulsoCard, a, 's4')}
-  ${safe(pautaCard, r, 's4')}${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}</div>`;
+  ${safe(pautaCard, r, 's4')}${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}
+  ${safe(pixelWeekCard, a)}${safe(estanteWeekCard, a)}</div>`;
 }
 
 /* ---------- MÊS e períodos longos ---------- */
