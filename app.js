@@ -1021,13 +1021,13 @@ function viewSemana() {
   const [a, b] = rangeOf('semana', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
   ${safe(todoistCard, 'semana', a, b, 's12')}
-  ${agendaCard(a, b, { span: 's4', picker: true })}${safe(podioCard, a, b, 's4')}${safe(mareWeekCard, a, 's4')}
+  ${agendaCard(a, b, { span: 's4', picker: true })}${safe(mareWeekCard, a, 's4')}${safe(vitrolaCard, a)}
   ${safe(maratonaWeekCard, a, 's3 mrow')}${safe(pipocaWeekCard, a, 's3 mrow')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
-  ${safe(bolsoWeekCard, a)}${safe(vitrolaCard, a)}${safe(etiquetaCard)}
-  ${safe(postalCard, a, b)}${safe(ensaioCard, a, b, 's4')}${safe(pulsoCard, a, 's4')}
-  ${safe(pautaCard, r, 's4')}${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}
+  ${safe(bolsoWeekCard, a)}${safe(etiquetaCard)}${safe(podioCard, a, b, 's4')}
   ${safe(pixelWeekCard, a)}${safe(estanteWeekCard, a)}
-  ${safe(pautaWeekCard, a)}</div>`;
+  ${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}${safe(postalCard, a, b)}
+  ${safe(pautaWeekCard, a, 's8')}${safe(pautaCard, r, 's4')}
+  ${safe(ensaioCard, a, b, 's6')}${safe(pulsoCard, a, 's6')}</div>`;
 }
 
 /* ---------- MÊS e períodos longos ---------- */
