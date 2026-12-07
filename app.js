@@ -1210,9 +1210,10 @@ async function tdCall(body) {
   const j = await r.json().catch(() => ({})); if (!r.ok) { const e = Error(j.error || 'Falha no Todoist'); e.code = j.code; throw e; } return j;
 }
 async function tdLoad(force) {
+  if (TD.data && !TD.busy && TD.state !== 'disconnected' && TD.data.doneRange?.[0]?.slice(0, 4) !== (ref || today()).slice(0, 4) && Date.now() - TD.t > 3000) force = true;
   if (TD.busy || TD.state === 'disconnected' || (!force && TD.data && Date.now() - TD.t < 5 * 60000)) return;
   TD.busy = true;
-  try { TD.data = await tdCall({ action: 'data' }); TD.state = 'ok'; TD.err = ''; try { localStorage.setItem('mirante-td:' + user.id, JSON.stringify(TD.data)); } catch { } }
+  const y = (ref || today()).slice(0, 4); try { TD.data = await tdCall({ action: 'data', since: y + '-01-01', until: y + '-12-31' }); TD.data.done = Array.isArray(TD.data.done) ? TD.data.done : []; TD.state = 'ok'; TD.err = ''; try { localStorage.setItem('mirante-td:' + user.id, JSON.stringify(TD.data)); } catch { } }
   catch (e) { if (e.code === 'connect') TD.state = 'disconnected'; else { TD.state = 'error'; TD.err = e.message; } }
   TD.t = Date.now(); TD.busy = false; render();
 }
@@ -1232,6 +1233,7 @@ function tdRow(t, d, showDue) {
   const due = t.due?.date, late = due && due < today(), time = t.due?.datetime ? timeOf(t.due.datetime) : '';
   const dueTxt = !due ? '' : due === today() ? 'hoje' + (time ? ' ' + time : '') : due === addDays(today(), 1) ? 'amanhã' : brDay(due);
   const info = /^\*\s/.test(t.content), text = info ? t.content.replace(/^\*\s+/, '') : t.content;
+  if (t.done) return `<label class="task done${t.parent ? ' sub' : ''}"><input type="checkbox" checked ${t.due?.recurring ? 'disabled title="Tarefa recorrente concluída"' : `data-act="td-reopen" data-id="${esc(t.id)}" title="Reabrir no Todoist"`} style="accent-color:#8a7a76"><span class="t"><b>${esc(text)}</b><small>${esc(proj)}${t.due?.recurring ? ' · 🔁' : ''} · concluída</small></span></label>`;
   return `<label class="task${t.parent ? ' sub' : ''}${info ? ' info' : ''}">${info ? `<span class="infodot" style="background:${TD_PRI[t.priority] || '#e9b0a3'}" title="Tarefa sem conclusão (marcada com * no Todoist)"></span>` : `<input type="checkbox" data-act="td-close" data-id="${esc(t.id)}" style="accent-color:${TD_PRI[t.priority] || TD_PRI[1]}">`}<span class="t"><b>${esc(text)}</b><small>${esc(proj)}${showDue && dueTxt ? ` · <span style="${late ? 'color:var(--roseI);font-weight:600' : ''}">${late ? 'atrasada · ' : ''}${esc(dueTxt)}</span>` : (!showDue && time ? ' · ' + time : '')}${t.due?.recurring ? ' · 🔁' : ''}${(t.labels || []).map(l => ' · @' + esc(l)).join('')}</small></span></label>`;
 }
 function todoistCard(v, a, b, span = 's4') {
@@ -1241,10 +1243,10 @@ function todoistCard(v, a, b, span = 's4') {
   if (TD.state === 'disconnected') return C(`<p class="muted" style="margin-top:0">Cole o seu token do Todoist para trazer as tarefas de <b>Meu planejamento</b>. Ele fica em <a href="https://app.todoist.com/app/settings/integrations/developer" target="_blank" rel="noopener" style="color:var(--sage)">Configurações › Integrações › Desenvolvedor</a>.</p><form class="dform" data-form="td-token"><input name="token" placeholder="Token de API do Todoist" autocomplete="off" required><div class="err" id="tdErr"></div><button class="primary" style="margin-top:8px">Conectar</button></form>`);
   if (!TD.data) return C(`<div class="err">${esc(TD.err || 'Não consegui ler o Todoist.')}</div><button data-act="td-retry" style="margin-top:8px">Tentar de novo</button>`);
   tdLoad();
-  const T = TD.data.tasks || [], ord = (x, y) => (x.due?.date || '9999').localeCompare(y.due?.date || '9999') || (y.priority - x.priority) || x.order - y.order;
+  const T = [...(TD.data.tasks || []), ...(TD.data.done || [])], ord = (x, y) => (x.due?.date || '9999').localeCompare(y.due?.date || '9999') || (!!x.done - !!y.done) || (y.priority - x.priority) || x.order - y.order;
   let h = '';
   if (v === 'dia') {
-    const list = T.filter(t => t.due?.date === a).sort(ord), late = T.filter(t => t.due?.date && t.due.date < a && a === today()).sort(ord);
+    const list = T.filter(t => t.due?.date === a).sort(ord), late = T.filter(t => !t.done && t.due?.date && t.due.date < a && a === today()).sort(ord);
     h = (list.length ? `<div class="tasks">${list.map(t => tdRow(t, a, false)).join('')}</div>` : empty('Nenhuma tarefa do planejamento para este dia.')) + (late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.map(t => tdRow(t, a, true)).join('')}</div>` : '');
   } else if (v === 'semana') {
     const days = Array.from({ length: 7 }, (_, i) => addDays(a, i));
@@ -1253,7 +1255,7 @@ function todoistCard(v, a, b, span = 's4') {
   } else if (v === 'mes') {
     const p = tdProject('mes', refIn(a, b)), first = pd(a).getDay(), lead = (first + 6) % 7, n = +b.slice(8), t0 = today();
     const inMonth = T.filter(t => t.due?.date && t.due.date >= a && t.due.date <= b).sort(ord);
-    const chip = t => { const info = /^\*\s/.test(t.content), txt = info ? t.content.replace(/^\*\s+/, '') : t.content; return `<a class="calchip${info ? ' info' : ''}" href="https://app.todoist.com/app/task/${encodeURIComponent(t.id)}" target="_blank" rel="noopener" title="${esc(txt)}" style="--p:${TD_PRI[t.priority] || TD_PRI[1]}">${esc(txt)}</a>`; };
+    const chip = t => { const info = /^\*\s/.test(t.content), txt = info ? t.content.replace(/^\*\s+/, '') : t.content; return `<a class="calchip${info ? ' info' : ''}${t.done ? ' done' : ''}" href="https://app.todoist.com/app/task/${encodeURIComponent(t.id)}" target="_blank" rel="noopener" title="${esc(txt)}" style="--p:${TD_PRI[t.priority] || TD_PRI[1]}">${esc(txt)}</a>`; };
     let cells = '';
     for (let i = 0; i < lead; i++) cells += '<div class="calcell out"></div>';
     for (let i = 1; i <= n; i++) {
@@ -1269,7 +1271,7 @@ function todoistCard(v, a, b, span = 's4') {
     const p = tdProject(v, refIn(a, b)), t0 = today(), P = TD.data.projects || [];
     const months = []; for (let m = a.slice(0, 7); m <= b.slice(0, 7); m = addMonths(m + '-01', 1).slice(0, 7)) months.push(m);
     const badge = t => { const dd = t.due?.date; return dd ? `<span class="tdbadge${dd < t0 ? ' late' : dd === t0 ? ' now' : ''}"><b>${+dd.slice(8)}</b><small>${SEM[pd(dd).getDay()]}</small></span>` : '<span class="tdbadge none"><small>s/ data</small></span>'; };
-    const item = (t, showProj) => { const info = /^\*\s/.test(t.content), txt = info ? t.content.replace(/^\*\s+/, '') : t.content, proj = P.find(x => x.id === t.project)?.name || ''; return `<div class="tditem${info ? ' info' : ''}">${badge(t)}${info ? '' : `<input type="checkbox" data-act="td-close" data-id="${esc(t.id)}" style="accent-color:${TD_PRI[t.priority] || TD_PRI[1]}">`}<span class="t"><b>${esc(txt)}</b>${showProj && proj ? `<small>${esc(proj)}</small>` : ''}</span></div>`; };
+    const item = (t, showProj) => { const info = /^\*\s/.test(t.content), txt = info ? t.content.replace(/^\*\s+/, '') : t.content, proj = P.find(x => x.id === t.project)?.name || ''; return `<div class="tditem${info ? ' info' : ''}${t.done ? ' done' : ''}">${badge(t)}${info ? '' : t.done ? `<input type="checkbox" checked ${t.due?.recurring ? 'disabled' : `data-act="td-reopen" data-id="${esc(t.id)}"`} style="accent-color:#8a7a76">` : `<input type="checkbox" data-act="td-close" data-id="${esc(t.id)}" style="accent-color:${TD_PRI[t.priority] || TD_PRI[1]}">`}<span class="t"><b>${esc(txt)}</b>${showProj && proj ? `<small>${esc(proj)}</small>` : ''}</span></div>`; };
     const own = p ? T.filter(t => t.project === p.id && !t.due).sort(ord) : [];
     const cards = months.map(m => {
       const mp = tdProject('mes', m + '-01'), dated = T.filter(t => t.due?.date && t.due.date.slice(0, 7) === m).sort(ord), und = mp ? T.filter(t => t.project === mp.id && !t.due).sort(ord) : [];
@@ -1289,12 +1291,12 @@ function todoistCard(v, a, b, span = 's4') {
 const TD_ICON = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#e7ebe1"/><path d="M13 17l4 4 7-8M13 29l4 4 7-8" fill="none" stroke="#d63b3b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 18h8M28 30h8" stroke="#3b2220" stroke-width="3" stroke-linecap="round"/></svg>');
 async function tdClose(id) {
   const t = TD.data?.tasks.find(x => x.id === id); if (!t) return;
-  TD.data.tasks = TD.data.tasks.filter(x => x.id !== id); render();
-  try { await tdCall({ action: 'close', id }); flash({ ok: true, m: 'Tarefa concluída no Todoist.', undoTd: t }); }
-  catch (e) { TD.data.tasks.push(t); flash({ ok: false, m: 'Não consegui concluir: ' + e.message }); }
+  const dn = { ...t, done: true }; TD.data.tasks = TD.data.tasks.filter(x => x.id !== id); if (!t.due?.recurring) (TD.data.done ||= []).push(dn); render();
+  try { await tdCall({ action: 'close', id }); flash({ ok: true, m: 'Tarefa concluída no Todoist.', undoTd: t }); if (t.due?.recurring) TD.t = 0; }
+  catch (e) { TD.data.done = (TD.data.done || []).filter(x => x !== dn); TD.data.tasks.push(t); flash({ ok: false, m: 'Não consegui concluir: ' + e.message }); }
 }
 async function tdReopen(t) {
-  try { await tdCall({ action: 'reopen', id: t.id }); TD.data.tasks.push(t); flash({ ok: true, m: 'Tarefa reaberta no Todoist.' }); }
+  try { await tdCall({ action: 'reopen', id: t.id }); TD.data.done = (TD.data.done || []).filter(x => x.id !== t.id); const { done, doneAt, ...open } = t; if (!TD.data.tasks.some(x => x.id === t.id)) TD.data.tasks.push(open); render(); flash({ ok: true, m: 'Tarefa reaberta no Todoist.' }); }
   catch (e) { flash({ ok: false, m: 'Não consegui reabrir: ' + e.message }); }
 }
 document.addEventListener('submit', async e => {
@@ -1339,6 +1341,7 @@ document.addEventListener('click', async e => {
   if (act === 'gar-cat') { GAR.cat = a.dataset.cat; GAR.more = false; render(); }
   if (act === 'gar-more') { GAR.more = true; render(); }
   if (act === 'td-close') { e.preventDefault(); tdClose(a.dataset.id); }
+  if (act === 'td-reopen') { e.preventDefault(); const t = (TD.data?.done || []).find(x => x.id === a.dataset.id); if (t) tdReopen(t); }
   if (act === 'td-undo') { const t = notice?.undoTd; notice = null; if (t) tdReopen(t); }
   if (act === 'td-retry') { TD.state = 'unknown'; TD.data = null; tdLoad(true); }
   if (act === 'task') toggleTask(a.dataset.id, a.checked);
