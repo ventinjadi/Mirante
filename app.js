@@ -693,8 +693,7 @@ function viewDia() {
   return `<div class="grid">${safe(heroDia, d)}${safe(pinCard, d, true)}${safe(tilesDia, d)}${safe(mareCard, d)}
   ${agendaCard(d, d)}${safe(todoistCard, 'dia', d, d, 's4')}${quickDia()}
   ${safe(bolsoCard_, d, 's8')}${safe(lastPostCard, d, 's4 tall')}${safe(acervoCard, d, 's8')}
-  ${safe(ringDia, d)}${safe(leituraTile, d)}${safe(estudoTile, d)}
-  ${safe(camarimCard, d)}${safe(menuCard, d, 's4')}${safe(degrauCard, d)}
+  ${safe(ringDia, d)}${safe(leituraTile, d)}${safe(camarimCard, d)}
   ${safe(ritmoCard, d)}${safe(fichTasksCard, d, 's4')}${safe(estanteCard, d, 's4')}</div>`;
 }
 
