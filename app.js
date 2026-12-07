@@ -914,12 +914,25 @@ function maratonaCard(a, b, span = 's4') {
   ${Object.keys(per).length ? `<div class="agday" style="margin-top:12px">Assistidos</div><div>${Object.entries(per).sort((x, y2) => y2[1] - x[1]).slice(0, 6).map(([id, n]) => `<span class="tag">${esc(name(shows.find(s => s.id === id)))} · ${n} ep.</span>`).join('')}</div>` : ''}
   ${watching.length ? `<div class="agday" style="margin-top:12px">Assistindo</div><div>${watching.slice(0, 6).map(s => `<span class="tag">${esc(name(s))}</span>`).join('')}</div>` : ''}`, { span, title: 'Maratona · metas' });
 }
+const GAR = { cache: {}, busy: {}, cat: '', more: false };
+async function garLoad(a, b) {
+  const k = a + '|' + b; if (GAR.busy[k] || GAR.cache[k]) return; GAR.busy[k] = true;
+  try { GAR.cache[k] = await all('garimpo_items', 'id,s:payload->>savedAt,c:payload->>category,th:payload->>thumb,u:payload->>url,t:payload->>title,au:payload->>authorName,tx:payload->>text', q => q.gte('payload->>savedAt', a).lte('payload->>savedAt', b + '~')); }
+  catch (e) { GAR.cache[k] = { err: e.message }; }
+  GAR.busy[k] = false; render();
+}
 function garimpoCard(a, b) {
-  if (!D.garimpo) return card('garimpo', errOf('garimpo') || empty('Carregando…'), { span: 's6' });
-  const it = D.garimpo.filter(x => x.s && x.s >= a && x.s <= b), by = {};
-  it.forEach(x => { const c = x.c && x.c !== 'false' ? x.c : 'Sem categoria'; by[c] = (by[c] || 0) + 1; });
-  const top = Object.entries(by).sort((x, y) => y[1] - x[1]), max = top[0]?.[1] || 1;
-  return card('garimpo', `<div class="big">${it.length} <small>salvos no período</small></div>${top.length ? `<div style="margin-top:10px">${top.slice(0, 8).map(([c, n]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(c)}</span><b>${n}</b></div>${bar(n / max * 100, '#b48a2c')}</div>`).join('')}</div>` : empty('Nada salvo neste período.')}`, { span: 's6', title: 'Garimpo · resumo' });
+  const k = a + '|' + b, c = GAR.cache[k];
+  if (!c) { garLoad(a, b); return card('garimpo', empty('Carregando os salvos…'), { span: 's8', title: 'Garimpo · salvos do mês' }); }
+  if (c.err) return card('garimpo', `<div class="err">${esc(c.err)}</div>`, { span: 's8', title: 'Garimpo · salvos do mês' });
+  const items = c.filter(x => x.s && x.s >= a && x.s <= b + '~').sort((x, y) => String(y.s).localeCompare(String(x.s)));
+  const catOf = x => x.c && x.c !== 'false' ? x.c : 'Sem categoria', by = {};
+  items.forEach(x => by[catOf(x)] = (by[catOf(x)] || 0) + 1);
+  const cats = Object.entries(by).sort((x, y) => y[1] - x[1]);
+  const shown = items.filter(x => !GAR.cat || catOf(x) === GAR.cat), lim = GAR.more ? 200 : 24;
+  const chips = `<div class="garchips"><button data-act="gar-cat" data-cat="" class="${GAR.cat ? '' : 'on'}">Tudo · ${items.length}</button>${cats.map(([n, q]) => `<button data-act="gar-cat" data-cat="${esc(n)}" class="${GAR.cat === n ? 'on' : ''}">${esc(n)} · ${q}</button>`).join('')}</div>`;
+  const grid = shown.length ? `<div class="gargrid">${shown.slice(0, lim).map(x => { const img = safeUrl(x.th), href = safeUrl(x.u) || APPS.garimpo.url, cap = x.t || x.au || (x.tx || '').slice(0, 60); return `<a class="garit" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(catOf(x) + (cap ? ' · ' + cap : ''))}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="gartxt">${esc((x.tx || x.t || 'Salvo').slice(0, 90))}</span>`}<span class="garcat">${esc(catOf(x))}</span></a>`; }).join('')}</div>${shown.length > lim ? `<button class="ghost" data-act="gar-more" style="color:var(--sage);padding:8px 0">Ver todos os ${shown.length}</button>` : ''}` : empty('Nada salvo neste período.');
+  return card('garimpo', chips + grid, { span: 's8', title: 'Garimpo · salvos do mês' });
 }
 function cultivoCard(a, b) {
   const S = D.cultivo; if (!S) return card('cultivo', errOf('cultivo') || empty('Carregando…'), { span: 's12' });
@@ -934,7 +947,7 @@ function viewMes() {
   ${agendaCard(a, b, { span: 's5' })}${safe(piaoCard, piaoKey('mes', ref))}
   ${safe(todoistCard, 'mes', a, b, 's12')}
   ${safe(penduloCard, a, b)}${safe(pipocaCard, a, b)}${safe(maratonaCard, a, b)}
-  ${safe(garimpoCard, a, b)}${safe(pautaCard, r, 's6')}</div>`;
+  ${safe(garimpoCard, a, b)}${safe(pautaCard, r, 's4')}</div>`;
 }
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
@@ -1267,6 +1280,8 @@ document.addEventListener('click', async e => {
   if (act === 'cal-connect') connectCal();
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();
+  if (act === 'gar-cat') { GAR.cat = a.dataset.cat; GAR.more = false; render(); }
+  if (act === 'gar-more') { GAR.more = true; render(); }
   if (act === 'td-close') { e.preventDefault(); tdClose(a.dataset.id); }
   if (act === 'td-undo') { const t = notice?.undoTd; notice = null; if (t) tdReopen(t); }
   if (act === 'td-retry') { TD.state = 'unknown'; TD.data = null; tdLoad(true); }
@@ -1287,7 +1302,7 @@ document.addEventListener('click', async e => {
 $('prev').onclick = () => { ref = shiftRef(view, ref, -1); render(); };
 $('next').onclick = () => { ref = shiftRef(view, ref, 1); render(); };
 $('todayBtn').onclick = () => { ref = today(); render(); };
-$('reload').onclick = () => { CAL.cache = {}; ACV.t = 0; INBOX.cache = {}; TD.t = 0; loadAll(); tdLoad(true); };
+$('reload').onclick = () => { GAR.cache = {}; CAL.cache = {}; ACV.t = 0; INBOX.cache = {}; TD.t = 0; loadAll(); tdLoad(true); };
 $('logout').onclick = async () => { await sb.auth.signOut(); try { localStorage.removeItem(cacheKey()); } catch { } location.reload(); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && Date.now() - (loadedAt || 0) > 2 * 60000) { if (ref < today() && view === 'dia') ref = today(); CAL.cache = {}; loadAll(); } });
 
