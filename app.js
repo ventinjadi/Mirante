@@ -901,23 +901,23 @@ function podCard(k, a, b) { return `<section class="card s3 mrow">${safe(podList
 function prosaDivaCard(a, b) {
   return `<section class="card s6"><h2 style="margin-bottom:12px">Para ouvir e assistir</h2><div class="cols2"><div>${safe(podList, 'prosa', a, b)}</div><div>${safe(podList, 'diva', a, b)}</div></div></section>`;
 }
-function ensaioCard(a, b) {
-  if (!D.ensaio) return card('ensaio', errOf('ensaio') || empty('Carregando…'));
+function ensaioCard(a, b, span = 's4') {
+  if (!D.ensaio) return card('ensaio', errOf('ensaio') || empty('Carregando…'), { span });
   const it = rowsP(D.ensaio).filter(x => x.title && x._id !== 'settings');
   const added = it.filter(x => String(x.created || '').slice(0, 10) >= a && String(x.created || '').slice(0, 10) <= b);
   const read = it.filter(x => x.status === 'done' && String(x.completed || '').slice(0, 10) >= a && String(x.completed || '').slice(0, 10) <= b);
   const queue = it.filter(x => x.status === 'queue').length;
   const li = x => `<a class="li" href="${esc(safeUrl(x.url) || APPS.ensaio.url)}" target="_blank" rel="noopener"><span class="t"><b>${esc(x.title)}</b><small>${esc([x.author, x.source, x.type].filter(Boolean).join(' · '))}</small></span></a>`;
-  return card('ensaio', `<div class="kv"><div><small>Lidos</small><b>${read.length}</b></div><div><small>Adicionados</small><b>${added.length}</b></div><div><small>Na fila</small><b>${queue}</b></div></div>${read.length ? `<div class="agday" style="margin-top:12px">Lidos na semana</div><div class="list">${read.map(li).join('')}</div>` : ''}${added.length ? `<div class="agday" style="margin-top:12px">Adicionados</div><div class="list">${added.slice(0, 5).map(li).join('')}</div>` : ''}${!read.length && !added.length ? '<div style="margin-top:8px">' + empty('Nada lido ou adicionado nesta semana.') + '</div>' : ''}`);
+  return card('ensaio', `<div class="kv"><div><small>Lidos</small><b>${read.length}</b></div><div><small>Adicionados</small><b>${added.length}</b></div><div><small>Na fila</small><b>${queue}</b></div></div>${read.length ? `<div class="agday" style="margin-top:12px">Lidos na semana</div><div class="list">${read.map(li).join('')}</div>` : ''}${added.length ? `<div class="agday" style="margin-top:12px">Adicionados</div><div class="list">${added.slice(0, 5).map(li).join('')}</div>` : ''}${!read.length && !added.length ? '<div style="margin-top:8px">' + empty('Nada lido ou adicionado nesta semana.') + '</div>' : ''}`, { span });
 }
-function pulsoCard(a) {
-  if (!D.pulso) return card('pulso', errOf('pulso') || empty('Carregando…'));
+function pulsoCard(a, span = 's4') {
+  if (!D.pulso) return card('pulso', errOf('pulso') || empty('Carregando…'), { span });
   const doc = id => pulsoKind('doctor').find(r => r.id === id)?.data?.name || '';
   const visits = pulsoKind('visit').map(r => r.data).filter(v => v.status === 'Agendada' && v.date >= a).map(v => ({ d: v.date, t: v.time, n: v.name, w: doc(v.doctor), k: 'Consulta' }));
   const exams = pulsoKind('exam').map(r => r.data).filter(x => ['Agendado', 'Solicitado'].includes(x.status)).map(x => ({ d: x.due || '', t: x.time, n: x.name, w: x.lab || doc(x.doctor), k: x.status === 'Agendado' ? 'Exame' : 'Exame a marcar' }));
   const returns = pulsoKind('doctor').map(r => r.data).filter(x => x.next && x.next >= a && !visits.some(v => v.w === x.name)).map(x => ({ d: x.next, n: 'Retorno: ' + x.name, w: x.specialty || '', k: 'Retorno' }));
   const all = [...visits, ...exams, ...returns].sort((x, y) => (x.d || '9999').localeCompare(y.d || '9999'));
-  return card('pulso', all.length ? `<div class="list">${all.slice(0, 8).map(x => `<div class="li"><span class="dot" style="background:${x.k === 'Consulta' ? '#3f74b5' : x.k === 'Retorno' ? '#8463c4' : '#d77a4a'}"></span><span class="t"><b>${esc(x.n)}</b><small>${esc([x.k, x.w].filter(Boolean).join(' · '))}</small></span><span class="r">${x.d ? esc(brDay(x.d)) : 'sem data'}${x.t ? '<br>' + esc(x.t) : ''}</span></div>`).join('')}</div>` : empty('Nenhuma consulta ou exame marcado.'), { title: 'Pulso · médicos e exames' });
+  return card('pulso', all.length ? `<div class="list">${all.slice(0, 8).map(x => `<div class="li"><span class="dot" style="background:${x.k === 'Consulta' ? '#3f74b5' : x.k === 'Retorno' ? '#8463c4' : '#d77a4a'}"></span><span class="t"><b>${esc(x.n)}</b><small>${esc([x.k, x.w].filter(Boolean).join(' · '))}</small></span><span class="r">${x.d ? esc(brDay(x.d)) : 'sem data'}${x.t ? '<br>' + esc(x.t) : ''}</span></div>`).join('')}</div>` : empty('Nenhuma consulta ou exame marcado.'), { span, title: 'Pulso · médicos e exames' });
 }
 function pautaCard(r, span = 's4') {
   const st = pautaStatus(r); if (!st) return card('pauta', errOf('pauta') || empty('Carregando…'), { span });
@@ -934,8 +934,7 @@ function viewSemana() {
   ${agendaCard(a, b, { span: 's5', picker: true })}${safe(podioCard, a, b)}
   ${safe(maratonaWeekCard, a, 's3 mrow')}${safe(pipocaWeekCard, a, 's3 mrow')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
   ${safe(vitrolaCard, a)}${safe(etiquetaCard)}${safe(postalCard, a, b)}
-  ${safe(ensaioCard, a, b)}${safe(pulsoCard, a)}${safe(pautaCard, r)}
-  ${safe(grifoCard, a)}${safe(fichCard, r, 's4')}${sequenciaCard()}</div>`;
+  ${safe(ensaioCard, a, b, 's3')}${safe(pulsoCard, a, 's3')}${safe(pautaCard, r, 's3')}${safe(fichCard, r, 's3')}</div>`;
 }
 
 /* ---------- MÊS e períodos longos ---------- */
