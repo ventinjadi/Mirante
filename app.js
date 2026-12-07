@@ -805,6 +805,42 @@ function ringLongo(v) {
   const p = ps.length ? sum(ps) / ps.length : null;
   return `<section class="card s4 ringcard"><h2 style="margin-bottom:12px">Progresso das metas</h2>${ring(p, G.length + ' meta(s) no Pião', 'Média do progresso das metas deste período.')}</section>`;
 }
+/* Pêndulo: mesma roda do app (fases por cor e ♥ nos dias com relação) */
+const PEND_COL = { 'Menstruação registrada': '#b94e68', 'Menstruação prevista': '#a87381', 'Fase folicular estimada': '#8299af', 'Janela fértil estimada': '#9db3c5', 'Ovulação estimada': '#e3c1a4', 'Fase lútea estimada': '#a4a0ae', 'Sem previsão': '#495563', 'Escape registrado': '#e0b7bd' };
+function pendModel(rows) {
+  const a = Object.keys(rows).filter(d => rows[d].start === true).sort(), g = a.slice(1).map((x, i) => diffDays(x, a[i])), recent = g.slice(-6);
+  const mean = recent.length ? Math.round(sum(recent) / recent.length) : null;
+  const stable = recent.length >= 2 && recent.every(x => x >= 21 && x <= 35) && Math.max(...recent) - Math.min(...recent) <= 7;
+  return { a, mean, len: mean || 28, stable };
+}
+function pendPhase(rows, m, d) {
+  const r = rows[d] || {};
+  if (r.start || ['Leve', 'Moderado', 'Intenso'].includes(r.flow)) return 'Menstruação registrada';
+  if (r.flow === 'Escape') return 'Escape registrado';
+  const s = m.a.filter(x => x <= d).at(-1); if (!s) return 'Sem previsão';
+  const n = diffDays(d, s); if (n >= m.len + 7 || (!m.stable && n < m.len)) return 'Sem previsão';
+  const p = n % m.len, o = m.len - 14;
+  if (p < 5 && r.flow !== 'Nenhum') return 'Menstruação prevista';
+  if (!m.stable) return 'Sem previsão';
+  if (p === o) return 'Ovulação estimada';
+  if (p >= o - 5 && p <= o + 1) return 'Janela fértil estimada';
+  return p < o ? 'Fase folicular estimada' : 'Fase lútea estimada';
+}
+function pendWheel(rows, month, sel) {
+  const m = pendModel(rows), [y, k] = month.split('-').map(Number), n = new Date(y, k, 0).getDate(), pt = (a, r) => [180 + r * Math.cos(a), 180 + r * Math.sin(a)], t = today();
+  let h = '<circle cx="180" cy="180" r="178" fill="#1b2536"/>';
+  const used = new Set();
+  for (let i = 0; i < n; i++) {
+    const d = month + '-' + pad(i + 1), ph = pendPhase(rows, m, d); used.add(ph);
+    const a = (i - .4) * 2 * Math.PI / n - Math.PI / 2, b = (i + .4) * 2 * Math.PI / n - Math.PI / 2, c = i * 2 * Math.PI / n - Math.PI / 2, p = pt(a, 125), q = pt(b, 125), l = pt(c, 154);
+    h += `<path d="M ${p.join(' ')} A 125 125 0 0 1 ${q.join(' ')}" fill="none" stroke="${PEND_COL[ph]}" stroke-width="${d === sel ? 31 : 23}" stroke-linecap="round"><title>${br(d)} · ${ph}</title></path>`;
+    h += `<text x="${l[0]}" y="${l[1] + 4}" text-anchor="middle" font-size="11" fill="${d === t ? '#e3c1a4' : '#e7ebe1'}" font-weight="${d === sel ? 'bold' : 'normal'}">${i + 1}</text>`;
+    const r = rows[d]; if (r) { const kk = pt(c, 100); h += `<text x="${kk[0]}" y="${kk[1] + 3}" text-anchor="middle" fill="#e58aa0" font-size="${r.sex && r.sex !== 'Não' ? 13 : 11}">${r.sex && r.sex !== 'Não' ? '♥' : '·'}</text>`; }
+  }
+  const st = m.a.filter(x => x <= sel).at(-1), ph = pendPhase(rows, m, sel).replace(' registrada', '').replace(' estimada', '');
+  h += `<circle cx="180" cy="180" r="79" fill="#111c2b" stroke="#49515d"/><text x="180" y="151" text-anchor="middle" fill="#aeb6c3" font-size="11">DIA DO CICLO</text><text x="180" y="194" text-anchor="middle" fill="#e58aa0" font-size="42" font-family="Georgia">${st ? diffDays(sel, st) + 1 : '—'}</text><text x="180" y="216" text-anchor="middle" fill="#c2c8d1" font-size="11">${esc(ph)}</text>`;
+  return `<svg class="pwheel" viewBox="0 0 360 360" role="img" aria-label="Ciclo de ${esc(MES[k - 1])}">${h}</svg><div class="plegend">${[...used].map(x => `<span><i style="background:${PEND_COL[x]}"></i>${esc(x.replace(' registrada', '').replace(' estimada', ''))}</span>`).join('')}<span>♥ relação</span></div>`;
+}
 function penduloCard(a, b) {
   if (!D.ciclos) return card('pendulo', errOf('ciclos') || empty('Carregando…'));
   const rows = Object.fromEntries(D.ciclos.map(r => [r.dia, r.registro || {}]));
@@ -814,7 +850,7 @@ function penduloCard(a, b) {
   const inMonth = Object.keys(rows).filter(d => d >= a && d <= b), sy = {};
   inMonth.forEach(d => (rows[d].symptoms || []).forEach(s => sy[s] = (sy[s] || 0) + 1));
   const startsM = starts.filter(s => s >= a && s <= b);
-  return card('pendulo', `<div class="kv"><div><small>Dia do ciclo</small><b>${last ? diffDays(t, last) + 1 : '—'}</b></div><div><small>Duração média</small><b>${mean ? mean + ' dias' : '—'}</b></div><div><small>Próxima</small><b>${next ? br(next) : '—'}</b></div></div>
+  return card('pendulo', `${pendWheel(rows, a.slice(0, 7), refIn(a, b))}<div class="kv"><div><small>Dia do ciclo</small><b>${last ? diffDays(t, last) + 1 : '—'}</b></div><div><small>Duração média</small><b>${mean ? mean + ' dias' : '—'}</b></div><div><small>Próxima</small><b>${next ? br(next) : '—'}</b></div></div>
   <p class="muted" style="font-size:13px;margin:10px 0 0">${rem == null ? 'Registre o início do ciclo no Pêndulo.' : rem < 0 ? 'Previsão ultrapassada há ' + (-rem) + ' dia(s).' : rem === 0 ? 'Menstruação estimada para hoje.' : 'Faltam cerca de ' + rem + ' dia(s).'}${mean ? '' : ' Estimativa inicial de 28 dias.'}</p>
   <div style="margin-top:10px"><small>${inMonth.length} dia(s) registrados no mês${startsM.length ? ' · início em ' + startsM.map(br).join(', ') : ''}</small>${Object.keys(sy).length ? `<div style="margin-top:6px">${Object.entries(sy).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([s, n]) => `<span class="tag">${esc(s)} · ${n}</span>`).join('')}</div>` : ''}</div>`);
 }
