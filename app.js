@@ -685,12 +685,22 @@ function pautaWeekCard(a, span = 's12') {
   return card('pauta', head + (posts.length ? `<div class="pw-grid">${items}</div>` : empty('Nenhuma postagem publicada nesta semana.')), { span, title: T });
 }
 function fichCard(d, span = 's4') {
-  if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span });
-  const F = fich(), G = F.goals(d);
-  const w0 = monday(d), w1 = addDays(w0, 6), inWk = x => x && x >= w0 && x <= w1;
-  const tasks = (F.F.tasks || []).filter(t => t.week === w0 || inWk(t.day) || inWk(t.due) || (!t.done && t.due && t.due < w0)).sort((a, b) => (a.done - b.done) || String(a.day || a.due || '9').localeCompare(String(b.day || b.due || '9'))).slice(0, 10);
-  const goals = G.length ? `<div class="list">${G.map(g => `<div class="li"><span class="dot" style="background:${esc(g.t.color || '#d63b3b')}"></span><span class="t"><b>${esc(g.t.name)}</b>${bar(g.p * 100, g.t.color)}<small>${hm(g.m)} de ${hm(g.g)} ${g.per === 'week' ? 'na semana' : 'no ' + PER[g.per]}</small></span><span class="r">${Math.round(g.p * 100)}%</span></div>`).join('')}</div>` : empty('Nenhuma meta de horas definida nos temas.');
-  return card('fichario', `<div class="kv"><div><small>Hoje</small><b>${hm(F.minutes(null, d, d))}</b></div><div><small>Na semana</small><b>${hm(F.minutes(null, monday(d), addDays(monday(d), 6)))}</b></div></div><h3 style="font-size:13px;margin:14px 0 4px;color:var(--muted)">METAS</h3>${goals}${tasks.length ? `<h3 style="font-size:13px;margin:12px 0 4px;color:var(--muted)">TAREFAS</h3><div class="tasks">${tasks.map(t => `<label class="task${t.done ? ' done' : ''}"><input type="checkbox" data-act="task" data-id="${esc(t.id)}"${t.done ? ' checked' : ''}${taskBusy ? ' disabled' : ''}><span class="t"><b>${esc(t.title)}</b><small>${esc(F.name(t.topic))}${t.done ? ' · concluída' : ''}</small></span><span class="est" style="${!t.done && t.due && t.due < today() ? 'color:var(--roseI)' : ''}">${t.due ? 'até ' + br(t.due) : t.day ? br(t.day) : ''}</span></label>`).join('')}</div>` : ''}`, { span, title: 'Fichário · metas' });
+  const T = 'Fichário · tarefas da semana';
+  if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span, title: T });
+  const F = fich(), w0 = monday(d), w1 = addDays(w0, 6), inWk = x => x && x >= w0 && x <= w1;
+  const top = id => { let t = F.topics.find(x => x.id === id), n = 0; while (t && t.parent && n++ < 8) { const p = F.topics.find(x => x.id === t.parent); if (!p) break; t = p; } return t; };
+  const all = F.F.tasks || [];
+  const wk = all.filter(t => t.week === w0 || inWk(t.day) || inWk(t.due));
+  const late = all.filter(t => !t.done && !wk.includes(t) && t.due && t.due < w0);
+  const done = wk.filter(t => t.done).length;
+  const groups = {}; wk.forEach(t => { const r = top(t.topic), k = r?.id || '_'; (groups[k] ||= { t: r, list: [] }).list.push(t); });
+  const when = t => t.day ? brDay(t.day) : t.due ? 'até ' + br(t.due) : 'na semana';
+  const row = t => `<label class="task${t.done ? ' done' : ''}"><input type="checkbox" data-act="task" data-id="${esc(t.id)}"${t.done ? ' checked' : ''}${taskBusy ? ' disabled' : ''}><span class="t"><b>${esc(t.title)}</b><small>${esc(when(t))}${t.topic && top(t.topic)?.id !== t.topic ? ' · ' + esc(F.name(t.topic)) : ''}</small></span>${t.est ? `<span class="est">⏱ ${hm(t.est)}</span>` : ''}</label>`;
+  const areas = Object.values(groups).map(g => ({ ...g, n: g.list.length, ok: g.list.filter(t => t.done).length })).sort((x, y) => (x.ok / x.n) - (y.ok / y.n) || y.n - x.n);
+  const areaH = areas.map(g => `<details class="fa"${g.ok < g.n ? ' open' : ''}><summary><span class="fa-dot" style="background:${esc(g.t?.color || '#8c716a')}"></span><b>${esc(g.t?.name || 'Sem área')}</b><span class="fa-n">${g.ok}/${g.n}${g.ok === g.n ? ' ✓' : ''}</span><i class="fa-bar"><u style="width:${pct(g.ok, g.n)}%;background:${esc(g.t?.color || '#8c716a')}"></u></i></summary><div class="tasks">${g.list.sort((x, y) => (x.done - y.done) || String(x.day || x.due || '9').localeCompare(String(y.day || y.due || '9'))).map(row).join('')}</div></details>`).join('');
+  const body = wk.length ? `<div class="mhead"><b>${done} de ${wk.length}</b> tarefas concluídas · ${areas.length} área(s)${bar(pct(done, wk.length))}</div>${areaH}` : empty('Nenhuma tarefa planejada para esta semana.');
+  const lateH = late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.slice(0, 5).map(row).join('')}</div>` : '';
+  return card('fichario', body + lateH, { span, title: T });
 }
 /* Camarim: fotos privadas no Google Drive, lidas com a mesma conexão do Camarim/Postal */
 const DRIVE = { tok: null, exp: 0, job: null, urls: new Map(), fail: new Set() };
