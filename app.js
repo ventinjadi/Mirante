@@ -123,6 +123,7 @@ const LOAD = {
   pixelEntries: () => all('pixel_entries', 'kind,data'),
   maratona: () => all('maratona_items', 'id,k:payload->>kind,t:payload->>title,o:payload->>original,st:payload->>status,done:payload->>completedAt,w:payload->watched,goal:payload->goal,del:payload->deleted,sid:payload->>showId,dt:payload->>date,wk:payload->>week,keys:payload->episodeKeys,cnt:payload->>count,pd:payload->done,note:payload->>note,cover:payload->>cover'),
   garimpo: () => all('garimpo_items', 's:payload->>savedAt,c:payload->>category'),
+  seqDaily: () => all('sequencia_daily', 'day,data,updated_at', q => q.gte('day', addDays(today(), -40))),
   cuidado: () => all('cuidado_records', 'kind,day,data,created_at', q => q.in('kind', ['urine', 'stool', 'none']).gte('day', addDays(today(), -60))),
   camarim: () => all('camarim_entries', 'id,kind,data', q => q.in('kind', ['looks', 'acervo'])),
   pulso: () => all('pulso_records', 'id,kind,data'),
@@ -420,6 +421,16 @@ function heroDia(d) {
 }
 const URINE = ['#f8f5df', '#f7eba4', '#f5e278', '#edd34c', '#deb82c', '#c99a21', '#ad761c', '#895019'], URINE_N = ['Quase transparente', 'Amarelo muito claro', 'Amarelo claro', 'Amarelo', 'Amarelo intenso', 'Amarelo escuro', 'Âmbar', 'Âmbar escuro'];
 const BRISTOL = ['Bolinhas duras separadas', 'Alongado com caroços', 'Alongado com rachaduras', 'Liso e macio', 'Pedaços macios', 'Pastoso e irregular', 'Líquido'];
+function seqDonut(label, x, href) {
+  const R2 = 17, C = 2 * Math.PI * R2, t = x?.total || 0, dn = x?.done || 0, sk = x?.skip || 0;
+  const fd = t ? dn / t : 0, fs = t ? sk / t : 0;
+  return `<a class="seqd" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(label)}: ${dn} feitos ✓ · ${sk} não feitos ✗ · ${Math.max(0, t - dn - sk)} sem registro"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="${R2}" fill="none" stroke="#f1e7e1" stroke-width="6"/>${fs ? `<circle cx="22" cy="22" r="${R2}" fill="none" stroke="#b9aca7" stroke-width="6" stroke-dasharray="${C * fs} ${C}" stroke-dashoffset="${-C * fd}" transform="rotate(-90 22 22)"/>` : ''}${fd ? `<circle cx="22" cy="22" r="${R2}" fill="none" stroke="#4f8a5f" stroke-width="6" stroke-dasharray="${C * fd} ${C}" transform="rotate(-90 22 22)"/>` : ''}<text x="22" y="26" text-anchor="middle" font-size="11" font-weight="700" fill="#3b2220">${t ? Math.round(fd * 100) : '—'}</text></svg><span><b>${esc(label)}</b><small>${t ? `✓${dn} ✗${sk} de ${t}` : 'sem registro'}</small></span></a>`;
+}
+function seqDia(d) {
+  const r = (D.seqDaily || []).find(x => x.day === d); if (!D.seqDaily) return '';
+  const S = r?.data || {}, url = APPS.sequencia.url;
+  return `<div class="seqrow">${seqDonut('Rotina', S.today, url)}${seqDonut('Casa', S.house, url)}</div>${r ? `<small class="seqmeta">Sequência · atualizado ${r.updated_at ? 'às ' + esc(timeOf(r.updated_at)) : ''}${d === today() ? '' : ' · ' + esc(br(d))}</small>` : `<small class="seqmeta">Abra o Sequência para atualizar o resumo do dia.</small>`}`;
+}
 function corpoDia(d) {
   const H = degrau(d), C = (D.cuidado || []).filter(r => r.day === d).sort((a, b) => String(a.data?.time || a.created_at).localeCompare(String(b.data?.time || b.created_at)));
   const ur = C.filter(r => r.kind === 'urine'), st = C.filter(r => r.kind === 'stool'), none = C.some(r => r.kind === 'none');
@@ -432,7 +443,7 @@ function corpoDia(d) {
     habits = list.length ? `<div class="hstreaks">${list.map(x => `<div class="hs"><div class="hs-top"><span class="hs-e">${esc(x.h.emoji || '•')}</span><b>${esc(x.h.name)}</b><span class="hs-n">${x.weekly ? x.weekDone + '/' + x.times + ' sem.' : x.streak ? '🔥 ' + x.streak + (x.streak > 1 ? ' dias' : ' dia') : '—'}</span></div><div class="hs-month" style="--hc:${esc(x.h.color || '#d63b3b')}">${x.month.map(m => `<i class="${m.s}" title="${esc(br(m.x))}"></i>`).join('')}</div></div>`).join('')}</div>` : empty('Nenhum hábito ativo no Degrau.');
   } else habits = errOf('degrau') || empty('Carregando…');
   const sched = (H || []).filter(x => x.sched), ok = sched.filter(x => x.ok).length;
-  return `<div class="qhab">${body}<a class="qhab-hd" href="${APPS.degrau.url}" target="_blank" rel="noopener"><small>metas do mês</small><span>${sched.length ? ok + '/' + sched.length + ' hoje · ' : ''}Degrau ↗</span></a>${habits}</div>`;
+  return `<div class="qhab">${seqDia(d)}${body}<a class="qhab-hd" href="${APPS.degrau.url}" target="_blank" rel="noopener"><small>metas do mês</small><span>${sched.length ? ok + '/' + sched.length + ' hoje · ' : ''}Degrau ↗</span></a>${habits}</div>`;
 }
 function ringDia(d) {
   const H = degrau(d);
