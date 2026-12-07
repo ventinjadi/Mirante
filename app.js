@@ -570,12 +570,13 @@ function estanteCard(d, span = 's4') {
 function viewDia() {
   const d = ref;
   return `<div class="grid">${safe(heroDia, d)}${safe(pinCard, d, true)}${safe(tilesDia, d)}${safe(mareCard, d)}
+  ${safe(bolsoCard_, d, 's8')}${safe(ringDia, d)}
   ${safe(leituraTile, d)}${safe(estudoTile, d)}${quickDia()}
-  ${agendaCard(d, d)}${safe(camarimCard, d)}${safe(ringDia, d)}
-  ${safe(bolsoCard_, d)}${safe(menuCard, d, 's6')}
+  ${agendaCard(d, d)}${safe(camarimCard, d)}${safe(menuCard, d, 's4')}
   ${safe(degrauCard, d)}${safe(ritmoCard, d)}${safe(estanteCard, d)}
   ${safe(fichCard, d, 's6')}${safe(acervoCard, d, 's6')}</div>`;
 }
+
 
 
 
