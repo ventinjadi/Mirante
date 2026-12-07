@@ -1645,6 +1645,16 @@ $('next').onclick = () => { ref = shiftRef(view, ref, 1); render(); };
 $('todayBtn').onclick = () => { ref = today(); render(); };
 $('reload').onclick = () => { GAR.cache = {}; CAL.cache = {}; ACV.t = 0; INBOX.cache = {}; TD.t = 0; loadAll(); tdLoad(true); };
 $('logout').onclick = async () => { await sb.auth.signOut(); try { localStorage.removeItem(cacheKey()); } catch { } location.reload(); };
+/* resumo do Sequência: busca leve sempre que volta ao Mirante e a cada minuto */
+let seqBusy = false;
+async function refreshSeq() {
+  if (!user || seqBusy || loading) return; seqBusy = true;
+  try { const r = await LOAD.seqDaily(), changed = JSON.stringify(r) !== JSON.stringify(D.seqDaily); D.seqDaily = r; delete E.seqDaily; if (changed) { writeCache(); if (!document.querySelector('dialog[open]')) render(); } } catch { }
+  seqBusy = false;
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshSeq(); });
+addEventListener('focus', () => refreshSeq());
+setInterval(() => { if (document.visibilityState === 'visible') refreshSeq(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && Date.now() - (loadedAt || 0) > 2 * 60000) { if (ref < today() && view === 'dia') ref = today(); CAL.cache = {}; loadAll(); } });
 
 /* ---------- login ---------- */
