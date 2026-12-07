@@ -1207,8 +1207,7 @@ function cultivoCard(a, b) {
 }
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
-  return `<div class="grid">${safe(heroLongo, 'mes', a, b)}${safe(ringLongo, 'mes')}
-  ${agendaCard(a, b, { span: 's5' })}${safe(piaoCard, piaoKey('mes', ref))}
+  return `<div class="grid">${safe(heroLongo, 'mes', a, b)}${safe(piaoCard, piaoKey('mes', ref), 's4')}
   ${safe(todoistCard, 'mes', a, b, 's12')}
   ${safe(penduloCard, a, b)}${safe(pipocaCard, a, b)}${safe(maratonaCard, a, b)}
   ${safe(garimpoCard, a, b)}${safe(pautaCard, r, 's4')}</div>`;
