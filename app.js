@@ -448,7 +448,7 @@ function moveTile(R) {
     ...R.hevy.map(h => { const m = h.start && h.end ? Math.round((new Date(h.end) - new Date(h.start)) / 60000) : null; return { e: '🏋️‍♀️', n: h.title || 'Musculação', min: m > 0 ? m : null, km: null, kcal: null, ex: (h.exercises || []).length }; })
   ];
   const list = items.length ? `<span class="acts">${items.map(x => `<span class="act"><span class="ae">${x.e}</span><span class="at"><b>${esc(x.n)}</b><small>${[x.min ? '⏱ ' + fmt(x.min) + ' min' : '', x.km > 0 ? '📍 ' + distFmt(x.km) : '', x.kcal != null ? '🔥 ' + fmt(x.kcal) + ' kcal' : '', x.ex ? x.ex + ' exercício' + (x.ex > 1 ? 's' : '') : ''].filter(Boolean).map(v => '<i>' + esc(v) + '</i>').join('') || '<i>—</i>'}</small></span></span>`).join('')}</span>` : `<span class="acts none">Nenhuma atividade ainda</span>`;
-  return `<a class="tile t-butter move" href="${esc(APPS.ritmo.url)}" target="_blank" rel="noopener"><span class="mtop"><span class="ic"><img src="${esc(APPS.ritmo.icon)}" alt=""></span><span><span class="v">${R.steps == null ? '—' : fmt(R.steps)}</span><span class="l">passos</span></span></span>${list}</a>`;
+  return `<a class="tile t-butter move" href="${esc(APPS.ritmo.url)}" target="_blank" rel="noopener"><span class="ic"><img src="${esc(APPS.ritmo.icon)}" alt=""></span><span class="v">${R.steps == null ? '—' : fmt(R.steps)}</span><span class="l">passos</span>${list}</a>`;
 }
 function tilesDia(d) {
   const R = ritmoDay(d), G = gotaDay(d), P = pausaDay(d), n = nutrition(d);
