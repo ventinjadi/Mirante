@@ -996,7 +996,19 @@ function podList(k, a, b) {
   const novos = eps.filter(e => String(e.date || '').slice(0, 10) >= a && String(e.date || '').slice(0, 10) <= b).length;
   return `<a class="hd" href="${APPS[k].url}" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:center;text-decoration:none;margin-bottom:6px"><img src="${esc(APPS[k].icon)}" alt="" style="width:26px;height:26px;border-radius:8px"><b style="flex:1">${esc(APPS[k].n)}</b><span class="tag">${eps.length} para ver</span></a>${novos ? `<small>${novos} novo(s) nesta semana</small>` : ''}<div class="list agscroll eps">${eps.map(e => { const img = safeUrl(e.image) || safeUrl(feeds[e.feed]?.image), isNew = String(e.date || '').slice(0, 10) >= a && String(e.date || '').slice(0, 10) <= b; return `<a class="li ep" href="${esc(safeUrl(e.url) || safeUrl(e.link) || APPS[k].url)}" target="_blank" rel="noopener">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="noimg">🎧</span>'}<span class="t"><b>${esc(e.title)}</b><small>${esc(e.podcast || feeds[e.feed]?.name || '')}${e.date ? ' · ' + br(String(e.date).slice(0, 10)) : ''}${isNew ? ' · <span class="tag warn" style="margin:0">novo</span>' : ''}</small></span></a>`.replace(' · <span class', ' <span class'); }).join('') || empty('Tudo em dia.')}</div>`;
 }
-function podCard(k, a, b) { return `<section class="card s3 mrow">${safe(podList, k, a, b)}</section>`; }
+function podCard(k, a, b) {
+  const rows = D[k], T = k === 'prosa' ? 'Prosa · semana' : 'Divã · semana', b2 = addDays(a, 6);
+  if (!rows) return card(k, errOf(k) || empty('Carregando…'), { span: 's3 mrow', title: T });
+  const all = rowsP(rows), feeds = Object.fromEntries(all.filter(x => x.kind === 'feed').map(f => [f.id, f]));
+  const eps = all.filter(x => x.kind === 'episode');
+  const seenD = e => { const w = String(e.watched || (e.status === 'done' ? e.lastListened : '') || '').slice(0, 10); return w >= a && w <= b2 ? w : ''; };
+  const seen = eps.filter(e => e.status === 'done' && seenD(e)).sort((x, y) => seenD(y).localeCompare(seenD(x)));
+  const pend = eps.filter(e => e.status === 'pending').sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')));
+  const tot = seen.length + pend.length;
+  const tile = (e, done) => { const img = safeUrl(e.image) || safeUrl(feeds[e.feed]?.image), prog = !done && e.seconds > 0 && e.progressSeconds > 0 ? Math.min(100, e.progressSeconds / e.seconds * 100) : 0; return `<a class="pd-tile${done ? ' done' : ''}" href="${esc(safeUrl(e.url) || safeUrl(e.link) || APPS[k].url)}" target="_blank" rel="noopener" title="${esc(e.title)}"><span class="pd-ph">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span>🎧</span>'}${prog ? `<i style="width:${prog}%"></i>` : ''}</span><b>${esc(e.title)}</b><small>${esc(e.podcast || feeds[e.feed]?.name || '')}${done ? ' · ✓ ' + esc(br(seenD(e))) : ''}</small></a>`; };
+  const body = `<div class="mhead"><b>${seen.length} de ${tot}</b> ${k === 'prosa' ? 'ouvidos' : 'vistos'} · ${pend.length} na fila${bar(pct(seen.length, tot), k === 'prosa' ? '#3f74b5' : '#b0566a')}</div>` + (tot ? `<div class="pd-grid">${pend.map(e => tile(e, false)).join('')}${seen.map(e => tile(e, true)).join('')}</div>` : empty('Nada na fila.'));
+  return card(k, body, { span: 's3 mrow', title: T });
+}
 function prosaDivaCard(a, b) {
   return `<section class="card s6"><h2 style="margin-bottom:12px">Para ouvir e assistir</h2><div class="cols2"><div>${safe(podList, 'prosa', a, b)}</div><div>${safe(podList, 'diva', a, b)}</div></div></section>`;
 }
@@ -1122,6 +1134,13 @@ function pipocaCard(a, b) {
   const rows = qs.map(([p, e]) => { const seen = films.filter(([, s]) => s.watchedDate && s.watchedDate >= p && s.watchedDate <= e); const planned = films.filter(([, s]) => !s.watchedDate && ((Array.isArray(s.planPeriods) && s.planPeriods.includes(p)) || (s.planDate && half(s.planDate) === p))); return { p, e, g: goal(p), seen, planned }; });
   return card('pipoca', rows.map(r => `<div style="margin-bottom:12px"><small>Quinzena ${br(r.p)}–${br(r.e)}</small>${bar(pct(r.seen.length, r.g), '#283644')}<small><b>${r.seen.length} de ${r.g}</b> filmes${r.planned.length ? ' · ' + r.planned.length + ' planejado(s)' : ''}</small>${r.seen.length || r.planned.length ? `<div style="margin-top:4px">${r.seen.map(([id, s]) => `<span class="tag ok">✓ ${esc(title(id, s))}</span>`).join('')}${r.planned.map(([id, s]) => `<span class="tag">${esc(title(id, s))}</span>`).join('')}</div>` : ''}</div>`).join(''), { title: 'Pipoca · metas' });
 }
+const MEPS = { have: {}, busy: false };
+async function marEpsLoad(ids) {
+  const need = ids.filter(id => !(id in MEPS.have)); if (!need.length || MEPS.busy) return; MEPS.busy = true;
+  try { const { data, error } = await sb.from('maratona_items').select('id,eps:payload->episodes,w:payload->watched').in('id', need); if (error) throw error; (data || []).forEach(r => { const es = Array.isArray(r.eps) ? r.eps : []; const t0 = today(); MEPS.have[r.id] = { total: es.length, aired: es.filter(e => !e.date || e.date <= t0).length, seen: Object.values(r.w || {}).filter(x => x && x.date).length }; }); need.forEach(id => { if (!(id in MEPS.have)) MEPS.have[id] = null; }); render(); }
+  catch (e) { need.forEach(id => MEPS.have[id] = null); }
+  MEPS.busy = false;
+}
 function maratonaWeekCard(a, span = 's6') {
   const T = 'Maratona · semana';
   if (!D.maratona) return card('maratona', errOf('maratona') || empty('Carregando…'), { span, title: T });
@@ -1134,8 +1153,10 @@ function maratonaWeekCard(a, span = 's6') {
   const cards = Object.entries(per).map(([sid, ks]) => {
     const f = byId[sid], keys = [...ks].sort((x, y) => { const [a1, b1] = x.split(':').map(Number), [a2, b2] = y.split(':').map(Number); return a1 - a2 || b1 - b2; }), cov = safeUrl(f.cover);
     const seen = keys.filter(k => f.w?.[k]?.date), done = keys.length && seen.length === keys.length; tot += keys.length; seenAll += seen.length;
-    return { done, html: `<a class="mweek${done ? ' done' : ''}" href="${esc(APPS.maratona.url)}" target="_blank" rel="noopener">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📺</span>`}<span class="t"><b>${esc(name(f))}</b><small>${keys.map(k => { const w = f.w?.[k]?.date; return `<i class="${w ? 'ok' : ''}" title="${w ? 'visto ' + esc(brDay(w)) : 'a assistir'}">${esc(ep(k))}</i>`; }).join('')}</small><small class="st">${seen.length}/${keys.length} assistidos</small></span></a>` };
+    const sp = MEPS.have[sid], serie = sp && sp.total ? `<span class="ms-prog">${bar(pct(sp.seen, sp.total), '#82556c')}<small>Série: ${sp.seen} de ${sp.total} episódios</small></span>` : '';
+    return { done, html: `<a class="mweek${done ? ' done' : ''}" href="${esc(APPS.maratona.url)}" target="_blank" rel="noopener">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📺</span>`}<span class="t"><b>${esc(name(f))}</b><small>${keys.map(k => { const w = f.w?.[k]?.date; return `<i class="${w ? 'ok' : ''}" title="${w ? 'visto ' + esc(brDay(w)) : 'a assistir'}">${esc(ep(k))}</i>`; }).join('')}</small><small class="st">Na semana: ${seen.length}/${keys.length}</small>${serie}</span></a>` };
   }).sort((x, y) => x.done - y.done);
+  if (Object.keys(per).length) setTimeout(() => marEpsLoad(Object.keys(per)), 0);
   const body = cards.length ? `<div class="mhead"><b>${seenAll} de ${tot}</b> episódios assistidos${bar(pct(seenAll, tot), '#82556c')}</div><div class="mweeks">${cards.map(c => c.html).join('')}</div>` : empty('Nenhum episódio escolhido para esta semana no Maratona.');
   return card('maratona', body, { span, title: T });
 }
