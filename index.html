@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="13">
-<meta name="theme-color" content="#fdf4ee">
+<meta name="mirante-version" content="14">
+<meta name="theme-color" content="#fff8f0">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <style>
-:root{--bg:#fdf4ee;--side:#fffaf6;--card:#ffffff;--ink:#3b2723;--muted:#8c716a;--line:#f3e1d8;--sage:#d4553a;--sage2:#fde3d5;--sage3:#fef1e9;
---blue:#e6eef7;--blueI:#3f74b5;--peach:#fbeadf;--peachI:#d77a4a;--lilac:#efe9f8;--lilacI:#8463c4;--butter:#f7f0da;--butterI:#b48a2c;--rose:#f7e6e9;--roseI:#b85f73;--mint:#fde7d6;--mintI:#d9783a;
+:root{--bg:#fff8f0;--side:#fffcf8;--card:#ffffff;--ink:#3b2220;--muted:#8c6b66;--line:#f4ddd6;--sage:#d63b3b;--sage2:#fde0dd;--sage3:#fff2ea;
+--blue:#e6eef7;--blueI:#3f74b5;--peach:#fde5d2;--peachI:#e8702c;--lilac:#efe9f8;--lilacI:#8463c4;--butter:#fdf1c8;--butterI:#c9921a;--rose:#fde1e0;--roseI:#c93d4a;--mint:#fff0c4;--mintI:#d9a21a;
 --r:18px;--serif:Georgia,'Times New Roman',serif}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
@@ -73,8 +73,8 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .li .t small{display:block}
 .li .r{font-size:13px;color:var(--muted);white-space:nowrap;text-align:right}
 .dot{width:9px;height:9px;border-radius:50%;margin-top:6px;flex:none;background:var(--sage)}
-.tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--sage3);color:#8f4e3c;margin:2px 4px 2px 0}
-.tag.ok{background:#fdf0cf;color:#9a6b12}.tag.warn{background:var(--peach);color:var(--peachI)}.tag.bad{background:var(--rose);color:var(--roseI)}
+.tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--sage3);color:#9a3a2e;margin:2px 4px 2px 0}
+.tag.ok{background:#fff0c4;color:#94680c}.tag.warn{background:var(--peach);color:var(--peachI)}.tag.bad{background:var(--rose);color:var(--roseI)}
 .bar{height:7px;background:#f6e9e2;border-radius:9px;overflow:hidden;margin:6px 0 2px}
 .bar i{display:block;height:100%;border-radius:9px;background:var(--sage)}
 .big{font-size:26px;font-weight:650;letter-spacing:-.4px}
@@ -84,15 +84,15 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .kv small{display:block;font-size:12px}
 .kv b{font-size:17px}
 /* hero */
-.hero{background:#fde3d5;border:0;padding:24px 26px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;min-height:210px}
-.hero .eyebrow{font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase;color:#b5533b;font-weight:600}
+.hero{background:#fff0cf;border:0;padding:24px 26px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;min-height:210px}
+.hero .eyebrow{font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase;color:#c8352f;font-weight:600}
 .hero .quote{font-family:var(--serif);font-size:25px;line-height:1.25;margin:10px 0 12px;max-width:640px}
 .hero .quote.sm{font-size:19px}
-.hero .meta{color:#8f4e3c;font-size:14px}
+.hero .meta{color:#9a3a2e;font-size:14px}
 .hero .chips{margin-top:12px}
-.hero .chips .tag{background:#fff9}.hero .eyebrow{color:#b5533b}
+.hero .chips .tag{background:#fff9}.hero .eyebrow{color:#c8352f}
 .hero a.btn,.btn{display:inline-flex;align-items:center;gap:8px;background:#fff;border-radius:99px;padding:8px 16px;text-decoration:none;font-size:14px;font-weight:600;margin-top:12px;width:max-content}
-.hero.withmoon{padding-right:170px}.moonbox{position:absolute;right:26px;top:22px;width:120px;text-align:center;z-index:1}.moonbox svg{width:112px;height:112px;display:block;margin:0 auto 4px;filter:drop-shadow(0 4px 14px #f3e5b866)}.moonbox small{font-size:12px;color:#8f4e3c;font-weight:600}.hero.withmoon svg.deco circle{display:none}
+.hero.withmoon{padding-right:170px}.moonbox{position:absolute;right:26px;top:22px;width:120px;text-align:center;z-index:1}.moonbox svg{width:112px;height:112px;display:block;margin:0 auto 4px;filter:drop-shadow(0 4px 14px #f3e5b866)}.moonbox small{font-size:12px;color:#9a3a2e;font-weight:600}.hero.withmoon svg.deco circle{display:none}
 .hero svg.deco{position:absolute;right:-10px;bottom:-12px;width:220px;opacity:.55;pointer-events:none}
 /* ring */
 .ringcard{display:flex;flex-direction:column}
@@ -105,6 +105,7 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
 .tile{border-radius:16px;padding:14px 15px;text-decoration:none;display:flex;flex-direction:column;gap:2px;min-height:128px}
 .tile.has-act{position:relative}.tile .cover-link{position:absolute;inset:0;border-radius:16px}.tile .add{position:relative;z-index:1;margin-top:8px;align-self:flex-start;background:#fff;border:0;border-radius:99px;padding:6px 12px;font-weight:650;font-size:13px;color:var(--blueI)}.tile .add:disabled{opacity:.5}
+.numcard{display:flex;flex-direction:column}.numcard .tiles{flex:1;grid-auto-rows:1fr}
 .stack{display:flex;flex-direction:column;gap:10px;min-height:128px}.tile.half{flex:1;min-height:0;flex-direction:row;align-items:center;gap:10px;padding:10px 12px}.tile.half .ic{margin:0;flex:none;width:30px;height:30px}.tile.half .ic img{width:20px;height:20px}.tile.half .v{font-size:18px;display:block;line-height:1.15;white-space:nowrap}.tile.half .v small{font-size:12px;font-weight:600}.tile.half .l{font-size:11.5px;display:block;line-height:1.3}.tile.half .hr{margin-left:auto;font-size:11.5px;color:#806660;align-self:flex-end;white-space:nowrap}.t-mint{background:var(--mint)}
 .solo{display:flex}.solo .tile{flex:1;min-height:150px}
 .tile .ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#fff9;margin-bottom:8px}
@@ -124,7 +125,7 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .quick a{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;text-decoration:none;font-weight:600;font-size:14px}
 .quick a img{width:28px;height:28px;border-radius:8px}
 /* agenda */
-.agday{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#b5533b;margin:12px 0 2px}
+.agday{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#c8352f;margin:12px 0 2px}
 .agday:first-child{margin-top:0}
 .ev{display:flex;gap:10px;padding:7px 0;text-decoration:none;align-items:flex-start}
 .ev .h{width:62px;flex:none;font-size:13px;color:var(--muted);padding-top:1px}
@@ -178,7 +179,7 @@ dialog#dlg{border:0;border-radius:20px;padding:22px;width:min(440px,calc(100% - 
  .hero{min-height:0;padding:20px}
  .hero .quote{font-size:21px}
  .hero.withmoon{padding-right:20px!important;padding-top:104px!important}.moonbox{left:18px!important;right:auto!important;top:16px!important;width:auto!important;display:flex;align-items:center;gap:10px}.moonbox svg{width:76px!important;height:76px!important;margin:0!important}
- .hero.withmoon{padding-right:170px}.moonbox{position:absolute;right:26px;top:22px;width:120px;text-align:center;z-index:1}.moonbox svg{width:112px;height:112px;display:block;margin:0 auto 4px;filter:drop-shadow(0 4px 14px #f3e5b866)}.moonbox small{font-size:12px;color:#8f4e3c;font-weight:600}.hero.withmoon svg.deco circle{display:none}
+ .hero.withmoon{padding-right:170px}.moonbox{position:absolute;right:26px;top:22px;width:120px;text-align:center;z-index:1}.moonbox svg{width:112px;height:112px;display:block;margin:0 auto 4px;filter:drop-shadow(0 4px 14px #f3e5b866)}.moonbox small{font-size:12px;color:#9a3a2e;font-weight:600}.hero.withmoon svg.deco circle{display:none}
 .hero svg.deco{width:150px}
  .ring{width:104px;height:104px}
  .tiles{grid-template-columns:1fr 1fr;gap:10px}
@@ -224,6 +225,6 @@ dialog#dlg{border:0;border-radius:20px;padding:22px;width:min(440px,calc(100% - 
  <dialog id="dlg"></dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
