@@ -795,6 +795,15 @@ function fichTasksCard(d, span = 's6') {
   const lateH = late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.slice(0, 4).map(row).join('')}</div>` : '';
   return card('fichario', head + body + lateH + (tasks.some(t => !t.est) ? `<p class="muted" style="font-size:12px;margin:8px 0 0">O tempo previsto de cada tarefa se define no Fichário, ao editar a tarefa.</p>` : ''), { span, title: 'Fichário · tarefas do dia' });
 }
+function camarimWeekCard(a, span = 's6') {
+  const T = 'Camarim · looks da semana'; if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'), { span, title: T });
+  const b = addDays(a, 6), byId = Object.fromEntries(D.camarim.map(r => [r.id, r.data || {}]));
+  const looks = D.camarim.filter(r => r.kind === 'looks' && r.data?.date >= a && r.data?.date <= b && !r.data?.deleted).map(r => r.data).sort((x, y) => x.date.localeCompare(y.date));
+  if (!looks.length) return card('camarim', empty('Nenhum look registrado nesta semana.'), { span, title: T });
+  const photoOf = l => { const own = (l.photos || []).map(driveId).filter(Boolean); if (own.length) return own[Number(l.cover) || 0] || own[0]; return (l.pieces || []).map(p => driveId((byId[p]?.photos || [])[0])).filter(Boolean)[0] || ''; };
+  setTimeout(hydratePhotos, 0);
+  return card('camarim', `<div class="mhead"><b>${looks.length}</b> look(s) na semana</div><div class="pw-grid">${looks.map(l => { const ph = photoOf(l); return `<a class="pw-post" href="${esc(APPS.camarim.url)}" target="_blank" rel="noopener"><span class="pw-ph">${ph ? `<img data-drive="${esc(ph)}" alt="">` : '<span style="font-size:28px">👗</span>'}</span><b>${esc(l.name || 'Look')}</b><small>${esc(brDay(l.date))}${l.rating ? ' · ' + esc(l.rating) + '/10' : ''}</small>${l.occasion || l.category ? `<small>${esc([l.occasion, l.category].filter(Boolean).join(' · '))}</small>` : ''}</a>`; }).join('')}</div>`, { span, title: T });
+}
 function camarimCard(d, span = 's4') {
   if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'), { span });
   const byId = Object.fromEntries(D.camarim.map(r => [r.id, r.data || {}]));
@@ -1026,8 +1035,8 @@ function viewSemana() {
   ${safe(bolsoWeekCard, a)}${safe(etiquetaCard)}${safe(podioCard, a, b, 's4')}
   ${safe(pixelWeekCard, a)}${safe(estanteWeekCard, a)}
   ${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}${safe(postalCard, a, b)}
-  ${safe(pautaWeekCard, a, 's8')}${safe(pautaCard, r, 's4')}
-  ${safe(ensaioCard, a, b, 's6')}${safe(pulsoCard, a, 's6')}</div>`;
+  ${safe(pautaWeekCard, a, 's6')}${safe(camarimWeekCard, a, 's6')}
+  ${safe(pautaCard, r, 's4')}${safe(ensaioCard, a, b, 's4')}${safe(pulsoCard, a, 's4')}</div>`;
 }
 
 /* ---------- MÊS e períodos longos ---------- */
