@@ -1163,7 +1163,8 @@ function tdRow(t, d, showDue) {
   const P = TD.data?.projects || [], proj = P.find(p => p.id === t.project)?.name || '';
   const due = t.due?.date, late = due && due < today(), time = t.due?.datetime ? timeOf(t.due.datetime) : '';
   const dueTxt = !due ? '' : due === today() ? 'hoje' + (time ? ' ' + time : '') : due === addDays(today(), 1) ? 'amanhã' : brDay(due);
-  return `<label class="task${t.parent ? ' sub' : ''}"><input type="checkbox" data-act="td-close" data-id="${esc(t.id)}" style="accent-color:${TD_PRI[t.priority] || TD_PRI[1]}"><span class="t"><b>${esc(t.content)}</b><small>${esc(proj)}${showDue && dueTxt ? ` · <span style="${late ? 'color:var(--roseI);font-weight:600' : ''}">${late ? 'atrasada · ' : ''}${esc(dueTxt)}</span>` : (!showDue && time ? ' · ' + time : '')}${t.due?.recurring ? ' · 🔁' : ''}${(t.labels || []).map(l => ' · @' + esc(l)).join('')}</small></span></label>`;
+  const info = /^\*\s/.test(t.content), text = info ? t.content.replace(/^\*\s+/, '') : t.content;
+  return `<label class="task${t.parent ? ' sub' : ''}${info ? ' info' : ''}">${info ? `<span class="infodot" style="background:${TD_PRI[t.priority] || '#e9b0a3'}" title="Tarefa sem conclusão (marcada com * no Todoist)"></span>` : `<input type="checkbox" data-act="td-close" data-id="${esc(t.id)}" style="accent-color:${TD_PRI[t.priority] || TD_PRI[1]}">`}<span class="t"><b>${esc(text)}</b><small>${esc(proj)}${showDue && dueTxt ? ` · <span style="${late ? 'color:var(--roseI);font-weight:600' : ''}">${late ? 'atrasada · ' : ''}${esc(dueTxt)}</span>` : (!showDue && time ? ' · ' + time : '')}${t.due?.recurring ? ' · 🔁' : ''}${(t.labels || []).map(l => ' · @' + esc(l)).join('')}</small></span></label>`;
 }
 function todoistCard(v, a, b, span = 's4') {
   const title = 'Planejamento · Todoist', href = 'https://app.todoist.com/app/project/' + (TD.data?.root || '');
