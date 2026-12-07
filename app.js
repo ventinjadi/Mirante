@@ -471,17 +471,44 @@ function ritmoCard(d, span = 's4') {
   const hv = R.hevy.map(h => `<div class="li"><span class="dot" style="background:#b0566a"></span><span class="t"><b>${esc(h.title || 'Treino')} · Hevy</b><small>${(h.exercises || []).length} exercício(s)</small></span></div>`).join('');
   return card('ritmo', `<div class="kv"><div><small>Passos</small><b>${fmt(R.steps)}</b></div><div><small>Calorias ativas</small><b>${fmt(R.active)}</b></div><div><small>Minutos</small><b>${fmt(R.minutes)}</b></div></div>${plan ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Plano do dia: ${esc(plan)}</p>` : ''}<div class="list" style="margin-top:8px">${acts + hv || empty('Nenhuma atividade registrada.')}</div>`, { span });
 }
+/* Acervo: consulta o Gmail na hora (mesma função do Acervo, só leitura) e soma com o que o Acervo guardou */
+const ACV = { t: 0, busy: false, daily: null, err: '' };
+async function acervoLive(force) {
+  if (ACV.busy || (!force && Date.now() - ACV.t < 5 * 60000) || !user) return;
+  ACV.busy = true;
+  try {
+    const { data } = await sb.auth.getSession();
+    const r = await fetch(SB + '/functions/v1/acervo-gmail', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + data?.session?.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sync', from: addDays(today(), -7), to: today() }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Error(j.error || 'Falha ao consultar o Gmail');
+    ACV.daily = j.daily || {}; ACV.err = '';
+  } catch (e) { ACV.err = e.message; }
+  ACV.t = Date.now(); ACV.busy = false; render();
+}
+function acervoDay(S, k) {
+  const v = ACV.daily?.[k], saved = S?.daily?.[k];
+  if (!v) return saved || null;
+  const extra = Math.min(v.received - v.treated, Number(saved?.manualExtra || 0));
+  return { ...v, treated: v.treated + extra };
+}
 function acervoCard(d, span = 's4') {
   const S = D.acervo; if (!S) return card('acervo', errOf('acervo') || empty('Carregando…'), { span });
-  const day = S.daily?.[d], w0 = monday(d);
+  if (d >= addDays(today(), -7)) acervoLive();
+  const day = acervoDay(S, d), w0 = monday(d);
+  const pendDay = day ? Math.max(0, num(day.received) - num(day.treated)) : null;
+  const before = Array.from({ length: 7 }, (_, i) => addDays(d, -(i + 1))).map(k => acervoDay(S, k)).filter(Boolean).reduce((t, x) => t + Math.max(0, num(x.received) - num(x.treated)), 0);
   const old = k => S.backlog?.start && k >= S.backlog.start ? Number(S.backlog.days?.[k] || 0) : Number(S.entries?.[k] || 0);
   const keys = [...new Set([...Object.keys(S.entries || {}), ...Object.keys(S.backlog?.days || {})])];
   const wk = sum(keys.filter(k => k >= w0 && k <= addDays(w0, 6)).map(old));
   const ready = S.backlog?.phase === 'ready', tot = ready ? S.backlog.total : S.baseline, tr = ready ? S.backlog.treated : sum(keys.filter(k => k.startsWith(String(S.year))).map(old));
-  return card('acervo', `${day ? `<div class="kv"><div><small>Recebidos hoje</small><b>${fmt(day.received)}</b></div><div><small>Tratados</small><b>${fmt(day.treated)}</b></div><div><small>Pendentes</small><b>${fmt(Math.max(0, day.received - day.treated))}</b></div></div>` : empty('Sem triagem registrada hoje.')}
+  const live = ACV.daily?.[d] ? 'agora há pouco' : day?.syncedAt ? 'às ' + timeOf(day.syncedAt) : '';
+  const head = day ? `<div class="acv"><div class="acv-big ${pendDay ? 'warn' : 'ok'}"><b>${fmt(pendDay)}</b><span>${pendDay ? 'falta' + (pendDay === 1 ? '' : 'm') + ' triar' : 'tudo triado ✓'}</span></div><div class="kv" style="margin:0;flex:1"><div><small>Recebidos ${d === today() ? 'hoje' : 'no dia'}</small><b>${fmt(day.received)}</b></div><div><small>Tratados</small><b>${fmt(day.treated)}</b></div></div></div>${bar(pct(num(day.treated), num(day.received) || 1))}<small class="muted">${num(day.received) ? Math.round(pct(num(day.treated), num(day.received))) + '% tratados' : 'Nenhum e-mail novo'}${live ? ' · Gmail consultado ' + live : ''}</small>`
+    : (ACV.busy ? empty('Consultando o Gmail…') : empty(ACV.err ? 'Não consegui consultar o Gmail: ' + ACV.err : 'Sem triagem registrada neste dia.'));
+  return card('acervo', `${head}${before ? `<p style="margin:10px 0 0;font-size:13.5px"><span class="tag warn">${fmt(before)} sem triar</span> nos 7 dias anteriores</p>` : ''}
   <div style="margin-top:12px"><small>E-mails antigos nesta semana</small>${bar(pct(wk, S.goal))}<small>${fmt(wk)} de ${fmt(S.goal)} da meta semanal</small></div>
   <div style="margin-top:10px"><small>Acervo antigo</small>${bar(pct(tr, tot))}<small>${fmt(tr)} de ${fmt(tot)} e-mails tratados</small></div>`, { span });
 }
+
 function fichCard(d, span = 's4') {
   if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span });
   const F = fich(), G = F.goals(d);
@@ -952,7 +979,7 @@ document.addEventListener('click', async e => {
 $('prev').onclick = () => { ref = shiftRef(view, ref, -1); render(); };
 $('next').onclick = () => { ref = shiftRef(view, ref, 1); render(); };
 $('todayBtn').onclick = () => { ref = today(); render(); };
-$('reload').onclick = () => { CAL.cache = {}; loadAll(); };
+$('reload').onclick = () => { CAL.cache = {}; ACV.t = 0; loadAll(); };
 $('logout').onclick = async () => { await sb.auth.signOut(); try { localStorage.removeItem(cacheKey()); } catch { } location.reload(); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && Date.now() - (loadedAt || 0) > 2 * 60000) { if (ref < today() && view === 'dia') ref = today(); CAL.cache = {}; loadAll(); } });
 
