@@ -120,7 +120,7 @@ const LOAD = {
   pautaMedia: () => all('pauta_media', 'post_id,drive_id,thumb,created_at'),
   pixelDays: () => all('pixel_days', 'day,total,apps,received_at', q => q.gte('day', addDays(today(), -40))),
   pixelEntries: () => all('pixel_entries', 'kind,data'),
-  maratona: () => all('maratona_items', 'id,k:payload->>kind,t:payload->>title,o:payload->>original,st:payload->>status,done:payload->>completedAt,w:payload->watched,goal:payload->goal,del:payload->deleted,sid:payload->>showId,dt:payload->>date,keys:payload->episodeKeys,cnt:payload->>count,pd:payload->done,note:payload->>note,cover:payload->>cover'),
+  maratona: () => all('maratona_items', 'id,k:payload->>kind,t:payload->>title,o:payload->>original,st:payload->>status,done:payload->>completedAt,w:payload->watched,goal:payload->goal,del:payload->deleted,sid:payload->>showId,dt:payload->>date,wk:payload->>week,keys:payload->episodeKeys,cnt:payload->>count,pd:payload->done,note:payload->>note,cover:payload->>cover'),
   garimpo: () => all('garimpo_items', 's:payload->>savedAt,c:payload->>category'),
   cuidado: () => all('cuidado_records', 'kind,day,data,created_at', q => q.in('kind', ['urine', 'stool', 'none']).gte('day', addDays(today(), -60))),
   camarim: () => all('camarim_entries', 'id,kind,data', q => q.in('kind', ['looks', 'acervo'])),
@@ -956,15 +956,23 @@ function pipocaCard(a, b) {
   const rows = qs.map(([p, e]) => { const seen = films.filter(([, s]) => s.watchedDate && s.watchedDate >= p && s.watchedDate <= e); const planned = films.filter(([, s]) => !s.watchedDate && ((Array.isArray(s.planPeriods) && s.planPeriods.includes(p)) || (s.planDate && half(s.planDate) === p))); return { p, e, g: goal(p), seen, planned }; });
   return card('pipoca', rows.map(r => `<div style="margin-bottom:12px"><small>Quinzena ${br(r.p)}–${br(r.e)}</small>${bar(pct(r.seen.length, r.g), '#283644')}<small><b>${r.seen.length} de ${r.g}</b> filmes${r.planned.length ? ' · ' + r.planned.length + ' planejado(s)' : ''}</small>${r.seen.length || r.planned.length ? `<div style="margin-top:4px">${r.seen.map(([id, s]) => `<span class="tag ok">✓ ${esc(title(id, s))}</span>`).join('')}${r.planned.map(([id, s]) => `<span class="tag">${esc(title(id, s))}</span>`).join('')}</div>` : ''}</div>`).join(''), { title: 'Pipoca · metas' });
 }
-function maratonaPlans(a, b) {
-  if (!D.maratona) return [];
+function maratonaWeek(a) {
+  if (!D.maratona) return { days: [], fort: [] };
   const rows = D.maratona.filter(r => !r.del || r.del === false || r.del === 'false'), byId = Object.fromEntries(rows.map(r => [r.id, r]));
   const name = r => r.t || r.o || String(r.id).replace(/^show:/, '');
   const ep = k => { const [s, n] = String(k).split(':'); return s + '×' + String(n || '').padStart(2, '0'); };
-  return rows.filter(r => r.k === 'plan' && r.dt >= a && r.dt <= b && byId[r.sid]).sort((x, y) => x.dt.localeCompare(y.dt)).map(p => {
-    const f = byId[p.sid], keys = Array.isArray(p.keys) ? p.keys : [], seen = keys.filter(k => f.w?.[k]?.date).length, done = keys.length ? seen === keys.length : p.pd === true || p.pd === 'true', cov = safeUrl(f.cover);
-    return { d: p.dt, html: `<a class="mplan${done ? ' done' : ''}" href="${esc(APPS.maratona.url)}" target="_blank" rel="noopener">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📺</span>`}<span class="t"><b>${esc(name(f))}</b><small>${keys.length ? keys.map(k => `<i class="${f.w?.[k]?.date ? 'ok' : ''}">${esc(ep(k))}</i>`).join('') : esc((+p.cnt || 1) + ' episódio(s)')}</small><small class="st">Maratona · ${done ? '✓ assistido' : keys.length ? seen + '/' + keys.length : 'planejado'}</small></span></a>` };
-  });
+  const plans = rows.filter(r => r.k === 'plan' && byId[r.sid] && (r.wk || monday(r.dt || '1970-01-05')) === a);
+  const per = {};
+  plans.forEach(p => { (per[p.sid] ||= new Set()); (Array.isArray(p.keys) ? p.keys : []).forEach(k => per[p.sid].add(k)); });
+  const days = [], fort = [];
+  for (const [sid, ks] of Object.entries(per)) {
+    const f = byId[sid], keys = [...ks].sort((x, y) => { const [a1, b1] = x.split(':').map(Number), [a2, b2] = y.split(':').map(Number); return a1 - a2 || b1 - b2; }), cov = safeUrl(f.cover);
+    const seen = keys.filter(k => f.w?.[k]?.date), done = keys.length && seen.length === keys.length;
+    fort.push(`<a class="mweek${done ? ' done' : ''}" href="${esc(APPS.maratona.url)}" target="_blank" rel="noopener">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📺</span>`}<span class="t"><b>${esc(name(f))}</b><small>${keys.map(k => `<i class="${f.w?.[k]?.date ? 'ok' : ''}">${esc(ep(k))}</i>`).join('')}</small><small class="st">${seen.length}/${keys.length} assistidos</small></span></a>`);
+    const byDay = {}; seen.forEach(k => { const d = f.w[k].date; if (d >= a && d <= addDays(a, 6)) (byDay[d] ||= []).push(k); });
+    for (const [d, l] of Object.entries(byDay)) days.push({ d, html: `<a class="mplan done" href="${esc(APPS.maratona.url)}" target="_blank" rel="noopener">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📺</span>`}<span class="t"><b>${esc(name(f))}</b><small>${l.map(k => `<i class="ok">${esc(ep(k))}</i>`).join('')}</small><small class="st">Maratona · ✓ assistido</small></span></a>` });
+  }
+  return { days, fort };
 }
 function pipocaWeek(a, b) {
   if (!D.pipoca) return { days: [], fort: [] };
@@ -1272,8 +1280,9 @@ function todoistCard(v, a, b, span = 's4') {
     h = (list.length ? `<div class="tasks">${list.map(t => tdRow(t, a, false)).join('')}</div>` : empty('Nenhuma tarefa do planejamento para este dia.')) + (late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.map(t => tdRow(t, a, true)).join('')}</div>` : '');
   } else if (v === 'semana') {
     const days = Array.from({ length: 7 }, (_, i) => addDays(a, i));
-    const mp = maratonaPlans(a, addDays(a, 6)), pw = pipocaWeek(a, addDays(a, 6));
+    const mw = maratonaWeek(a), mp = mw.days, pw = pipocaWeek(a, addDays(a, 6));
     h = `<div class="tdweek">${days.map(d => { const l = T.filter(t => t.due?.date === d).sort(ord), media = [...mp, ...pw.days].filter(x => x.d === d).map(x => x.html).join(''); return `<div class="tdday${d === today() ? ' today' : ''}"><div class="agday" style="margin:0 0 4px">${esc(brDay(d))}</div>${l.length ? `<div class="tasks">${l.map(t => tdRow(t, d, false)).join('')}</div>` : ''}${media ? `<div class="tdmedia">${media}</div>` : ''}${!l.length && !media ? '<div class="muted" style="font-size:12.5px">—</div>' : ''}</div>`; }).join('')}</div>`
+      + (mw.fort.length ? `<div class="tdfort"><small>Maratona · episódios da semana</small></div><div class="mweeks">${mw.fort.join('')}</div>` : '')
       + (pw.fort.length ? `<div class="tdfort"><small>Pipoca · filmes da quinzena</small>${pw.fort.join('')}</div>` : '');
     const nod = T.filter(t => !t.due && tdProject('mes', a)?.id === t.project);
   } else if (v === 'mes') {
