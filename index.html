@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="45">
+<meta name="mirante-version" content="46">
 <meta name="theme-color" content="#fff8f0">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -143,6 +143,9 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .t-blue{background:var(--blue)}.t-blue .bar i{background:var(--blueI)}
 .t-peach{background:var(--peach)}.t-peach .bar i{background:var(--peachI)}
 .t-lilac{background:var(--lilac)}.t-lilac .bar i{background:var(--lilacI)}
+.move{gap:8px}.move .mtop{display:flex;align-items:center;gap:10px}.move .mtop .ic{margin:0;flex:none}.move .mtop .v{display:block;font-size:24px;line-height:1.1}.move .mtop .l{display:block}
+.move .acts{display:flex;flex-direction:column;gap:6px;max-height:172px;overflow:auto;margin:0 -4px;padding:0 4px;scrollbar-width:thin}.move .acts.none{font-size:12px;color:#806660;margin-top:auto}
+.move .act{display:flex;align-items:center;gap:7px;background:#ffffffb3;border-radius:12px;padding:6px 8px}.move .ae{font-size:20px;line-height:1;flex:none}.move .at{display:flex;flex-direction:column;min-width:0}.move .at b{font-size:12.5px;font-weight:650;color:#4a3530;line-height:1.2;overflow-wrap:anywhere}.move .at small{display:flex;flex-wrap:wrap;gap:1px 7px;margin-top:2px}.move .at small i{font-style:normal;font-size:10.5px;color:#806660;white-space:nowrap}
 .t-butter{background:var(--butter)}.t-butter .bar i{background:var(--butterI)}
 .t-rose{background:var(--rose)}.t-rose .bar i{background:var(--roseI)}
 /* quick */
@@ -251,6 +254,6 @@ dialog#dlg{border:0;border-radius:20px;padding:22px;width:min(440px,calc(100% - 
  <dialog id="dlg"></dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=45"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>

@@ -417,6 +417,17 @@ function ringDia(d) {
   const msg = p == null ? 'Nenhum hábito diário para hoje.' : p >= 100 ? 'Todos os hábitos de hoje feitos. 🎉' : p >= 50 ? 'Você está no caminho. Continue!' : 'Ainda dá tempo de avançar hoje.';
   return `<section class="card s4 ringcard"><a class="hd" href="${APPS.degrau.url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;margin-bottom:12px;text-decoration:none"><h2 style="flex:1">Progresso do dia</h2><span class="go" style="font-size:12px;color:var(--sage)">Degrau ↗</span></a>${ring(p, ok + ' de ' + sched.length + ' hábitos', esc(msg))}</section>`;
 }
+const ACT_EMOJI = [[/nata|swim|piscina/i, '🏊‍♀️'], [/corr|run|esteira/i, '🏃‍♀️'], [/camin|walk|trilha|hik/i, '🚶‍♀️'], [/cicl|bike|bicic|pedal/i, '🚴‍♀️'], [/along|stretch/i, '🤸‍♀️'], [/yoga|ioga/i, '🧘‍♀️'], [/pilates/i, '🧘‍♀️'], [/dan[cç]|zumba/i, '💃'], [/muscula|treino|hevy|força|forca|weight|academia/i, '🏋️‍♀️'], [/funcional|hiit|crossfit/i, '🔥'], [/remo|row/i, '🚣‍♀️'], [/luta|box|muay|jiu/i, '🥊'], [/tênis|tenis|beach|v[oô]lei|futebol|basquete/i, '🎾']];
+const actEmoji = n => (ACT_EMOJI.find(([r]) => r.test(n)) || [0, '💪'])[1];
+const distFmt = km => km >= 1 ? fmt(km, km >= 10 ? 1 : 2) + ' km' : fmt(Math.round(km * 1000)) + ' m';
+function moveTile(R) {
+  const items = [
+    ...R.acts.map(a => { const n = a.type === 'Outros' && a.googleName ? a.googleName : (a.type || 'Atividade'); return { e: actEmoji(n + ' ' + (a.googleName || '')), n, min: num(a.minutes), km: num(a.km ?? a.distance), kcal: num(a.kcal) }; }),
+    ...R.hevy.map(h => { const m = h.start && h.end ? Math.round((new Date(h.end) - new Date(h.start)) / 60000) : null; return { e: '🏋️‍♀️', n: h.title || 'Musculação', min: m > 0 ? m : null, km: null, kcal: null, ex: (h.exercises || []).length }; })
+  ];
+  const list = items.length ? `<span class="acts">${items.map(x => `<span class="act"><span class="ae">${x.e}</span><span class="at"><b>${esc(x.n)}</b><small>${[x.min ? '⏱ ' + fmt(x.min) + ' min' : '', x.km > 0 ? '📍 ' + distFmt(x.km) : '', x.kcal != null ? '🔥 ' + fmt(x.kcal) + ' kcal' : '', x.ex ? x.ex + ' exercício' + (x.ex > 1 ? 's' : '') : ''].filter(Boolean).map(v => '<i>' + esc(v) + '</i>').join('') || '<i>—</i>'}</small></span></span>`).join('')}</span>` : `<span class="acts none">Nenhuma atividade ainda</span>`;
+  return `<a class="tile t-butter move" href="${esc(APPS.ritmo.url)}" target="_blank" rel="noopener"><span class="mtop"><span class="ic"><img src="${esc(APPS.ritmo.icon)}" alt=""></span><span><span class="v">${R.steps == null ? '—' : fmt(R.steps)}</span><span class="l">passos</span></span></span>${list}</a>`;
+}
 function tilesDia(d) {
   const R = ritmoDay(d), G = gotaDay(d), P = pausaDay(d), n = nutrition(d);
   const sleepGoal = (D.degrau?.habits || []).find(h => h.source === 'pausa-sono' && !h.archived)?.target || 330;
@@ -424,7 +435,7 @@ function tilesDia(d) {
   const half = (k, color, v, l, r) => `<a class="tile half t-${color}" href="${esc(APPS[k].url)}" target="_blank" rel="noopener"><span class="ic"><img src="${esc(APPS[k].icon)}" alt=""></span><span><span class="v">${v}</span><span class="l">${l}</span></span>${r ? `<span class="hr">${r}</span>` : ''}</a>`;
   return `<section class="card s8 numcard"><h2 style="margin-bottom:12px">Seu dia em números</h2><div class="tiles">
   ${sleepTile(P, sleepGoal)}
-  ${tile('ritmo', 'butter', R.steps == null ? '—' : fmt(R.steps), 'passos', null, R.acts.length ? R.acts.length + ' atividade(s)' : 'sem atividades', R.minutes ? fmt(R.minutes) + ' min' : '')}
+  ${moveTile(R)}
   ${tile('gota', 'blue', fmt(G.ml / 1000, 2) + ' L', 'de água', G.goal ? pct(G.ml, G.goal) : null, G.goal ? 'meta ' + fmt(G.goal / 1000, 1) + ' L' : 'sem meta', G.goal ? Math.round(pct(G.ml, G.goal)) + '%' : '', d <= today() ? `<button class="add" data-act="water" data-ml="250"${waterBusy ? ' disabled' : ''}>+250 ml</button>` : '')}
   <div class="stack">${half('menu', 'rose', (n?.kcal == null ? '—' : fmt(n.kcal)) + ' <small>kcal</small>', 'consumidas' + (planned ? '<br>de ' + fmt(planned) + ' planejadas' : ''))}${half('ritmo', 'peach', (R.active == null ? '—' : fmt(R.active)) + ' <small>kcal</small>', 'gastas<br>calorias ativas')}</div>
   </div></section>`;
