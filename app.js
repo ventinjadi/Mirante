@@ -872,7 +872,6 @@ function viewSemana() {
   ${agendaCard(a, b, { span: 's5', picker: true })}${safe(podioCard, a, b)}
   ${safe(todoistCard, 'semana', a, b, 's12')}
   ${safe(vitrolaCard, a)}${safe(etiquetaCard)}${safe(postalCard, a, b)}
-  ${safe(maratonaPlanCard, a, b)}
   ${safe(grifoCard, a)}${prosaDivaCard(a, b)}
   ${safe(ensaioCard, a, b)}${safe(pulsoCard, a)}${safe(pautaCard, r)}
   ${safe(fichCard, r, 's8')}${sequenciaCard()}</div>`;
@@ -957,19 +956,27 @@ function pipocaCard(a, b) {
   const rows = qs.map(([p, e]) => { const seen = films.filter(([, s]) => s.watchedDate && s.watchedDate >= p && s.watchedDate <= e); const planned = films.filter(([, s]) => !s.watchedDate && ((Array.isArray(s.planPeriods) && s.planPeriods.includes(p)) || (s.planDate && half(s.planDate) === p))); return { p, e, g: goal(p), seen, planned }; });
   return card('pipoca', rows.map(r => `<div style="margin-bottom:12px"><small>Quinzena ${br(r.p)}–${br(r.e)}</small>${bar(pct(r.seen.length, r.g), '#283644')}<small><b>${r.seen.length} de ${r.g}</b> filmes${r.planned.length ? ' · ' + r.planned.length + ' planejado(s)' : ''}</small>${r.seen.length || r.planned.length ? `<div style="margin-top:4px">${r.seen.map(([id, s]) => `<span class="tag ok">✓ ${esc(title(id, s))}</span>`).join('')}${r.planned.map(([id, s]) => `<span class="tag">${esc(title(id, s))}</span>`).join('')}</div>` : ''}</div>`).join(''), { title: 'Pipoca · metas' });
 }
-function maratonaPlanCard(a, b, span = 's12') {
-  if (!D.maratona) return card('maratona', errOf('maratona') || empty('Carregando…'), { span, title: 'Maratona · planejamento da semana' });
+function maratonaPlans(a, b) {
+  if (!D.maratona) return [];
   const rows = D.maratona.filter(r => !r.del || r.del === false || r.del === 'false'), byId = Object.fromEntries(rows.map(r => [r.id, r]));
-  const plans = rows.filter(r => r.k === 'plan' && r.dt >= a && r.dt <= b && byId[r.sid]).sort((x, y) => x.dt.localeCompare(y.dt));
   const name = r => r.t || r.o || String(r.id).replace(/^show:/, '');
   const ep = k => { const [s, n] = String(k).split(':'); return s + '×' + String(n || '').padStart(2, '0'); };
-  const item = p => {
+  return rows.filter(r => r.k === 'plan' && r.dt >= a && r.dt <= b && byId[r.sid]).sort((x, y) => x.dt.localeCompare(y.dt)).map(p => {
     const f = byId[p.sid], keys = Array.isArray(p.keys) ? p.keys : [], seen = keys.filter(k => f.w?.[k]?.date).length, done = keys.length ? seen === keys.length : p.pd === true || p.pd === 'true', cov = safeUrl(f.cover);
-    return `<div class="mplan${done ? ' done' : ''}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📺</span>`}<span class="t"><b>${esc(name(f))}</b><small>${keys.length ? keys.map(k => `<i class="${f.w?.[k]?.date ? 'ok' : ''}">${esc(ep(k))}</i>`).join('') : esc((+p.cnt || 1) + ' episódio(s)')}</small><small class="st">${done ? '✓ assistido' : keys.length ? seen + '/' + keys.length + ' assistidos' : 'planejado'}</small></span></div>`;
-  };
-  const days = Array.from({ length: 7 }, (_, i) => addDays(a, i));
-  const body = plans.length ? `<div class="tdweek">${days.map(d => { const l = plans.filter(p => p.dt === d); return `<div class="tdday${d === today() ? ' today' : ''}"><div class="agday" style="margin:0 0 6px">${esc(brDay(d))}</div>${l.length ? l.map(item).join('') : '<div class="muted" style="font-size:12.5px">—</div>'}</div>`; }).join('')}</div>` : empty('Nenhuma sessão planejada no Maratona para esta semana.');
-  return card('maratona', body, { span, title: 'Maratona · planejamento da semana' });
+    return { d: p.dt, html: `<a class="mplan${done ? ' done' : ''}" href="${esc(APPS.maratona.url)}" target="_blank" rel="noopener">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📺</span>`}<span class="t"><b>${esc(name(f))}</b><small>${keys.length ? keys.map(k => `<i class="${f.w?.[k]?.date ? 'ok' : ''}">${esc(ep(k))}</i>`).join('') : esc((+p.cnt || 1) + ' episódio(s)')}</small><small class="st">Maratona · ${done ? '✓ assistido' : keys.length ? seen + '/' + keys.length : 'planejado'}</small></span></a>` };
+  });
+}
+function pipocaWeek(a, b) {
+  if (!D.pipoca) return { days: [], fort: [] };
+  const films = D.pipoca.filter(r => String(r.id).startsWith('film:') && r.payload && !r.payload.deleted);
+  const title = r => r.payload.title || String(r.id).split(':')[1].replace(/(^|\s)\S/g, c => c.toUpperCase());
+  const half = d => d.slice(0, 8) + (+d.slice(8) <= 15 ? '01' : '16');
+  const box = (r, done) => { const pst = safeUrl(r.payload.poster); return `<a class="mplan${done ? ' done' : ''}" href="${esc(APPS.pipoca.url)}" target="_blank" rel="noopener">${pst ? `<img src="${esc(pst)}" alt="" loading="lazy">` : `<span class="nocov">🎬</span>`}<span class="t"><b>${esc(title(r))}</b><small class="st">Pipoca · ${done ? '✓ assistido' : 'filme planejado'}</small></span></a>`; };
+  const days = [];
+  films.forEach(r => { const s = r.payload; if (s.watchedDate && s.watchedDate >= a && s.watchedDate <= b) days.push({ d: s.watchedDate, html: box(r, true) }); else if (!s.watchedDate && s.planDate && s.planDate >= a && s.planDate <= b) days.push({ d: s.planDate, html: box(r, false) }); });
+  const periods = [...new Set([half(a), half(b)])];
+  const fort = films.filter(r => !r.payload.watchedDate && !r.payload.planDate && Array.isArray(r.payload.planPeriods) && r.payload.planPeriods.some(p => periods.includes(p))).map(r => `<a class="tag" href="${esc(APPS.pipoca.url)}" target="_blank" rel="noopener">🎬 ${esc(title(r))}</a>`);
+  return { days, fort };
 }
 function maratonaCard(a, b, span = 's4') {
   if (!D.maratona) return card('maratona', errOf('maratona') || empty('Carregando…'), { span });
@@ -1252,7 +1259,7 @@ function tdRow(t, d, showDue) {
   return `<label class="task${t.parent ? ' sub' : ''}${info ? ' info' : ''}">${info ? `<span class="infodot" style="background:${TD_PRI[t.priority] || '#e9b0a3'}" title="Tarefa sem conclusão (marcada com * no Todoist)"></span>` : `<input type="checkbox" data-act="td-close" data-id="${esc(t.id)}" style="accent-color:${TD_PRI[t.priority] || TD_PRI[1]}">`}<span class="t"><b>${esc(text)}</b><small>${esc(proj)}${showDue && dueTxt ? ` · <span style="${late ? 'color:var(--roseI);font-weight:600' : ''}">${late ? 'atrasada · ' : ''}${esc(dueTxt)}</span>` : (!showDue && time ? ' · ' + time : '')}${t.due?.recurring ? ' · 🔁' : ''}${(t.labels || []).map(l => ' · @' + esc(l)).join('')}</small></span></label>`;
 }
 function todoistCard(v, a, b, span = 's4') {
-  const title = 'Planejamento · Todoist', href = 'https://app.todoist.com/app/project/' + (TD.data?.root || '');
+  const title = v === 'semana' ? 'Planejamento da semana' : 'Planejamento · Todoist', href = 'https://app.todoist.com/app/project/' + (TD.data?.root || '');
   const C = (h) => `<section class="card ${span}"><a class="hd" href="${esc(TD.data?.root ? href : 'https://app.todoist.com/')}" target="_blank" rel="noopener"><img src="${esc(TD_ICON)}" alt=""><h2>${title}</h2><span class="go">Abrir ↗</span></a>${h}</section>`;
   if (TD.state === 'unknown' && !TD.data) { tdLoad(); return C(empty('Carregando o Todoist…')); }
   if (TD.state === 'disconnected') return C(`<p class="muted" style="margin-top:0">Cole o seu token do Todoist para trazer as tarefas de <b>Meu planejamento</b>. Ele fica em <a href="https://app.todoist.com/app/settings/integrations/developer" target="_blank" rel="noopener" style="color:var(--sage)">Configurações › Integrações › Desenvolvedor</a>.</p><form class="dform" data-form="td-token"><input name="token" placeholder="Token de API do Todoist" autocomplete="off" required><div class="err" id="tdErr"></div><button class="primary" style="margin-top:8px">Conectar</button></form>`);
@@ -1265,7 +1272,9 @@ function todoistCard(v, a, b, span = 's4') {
     h = (list.length ? `<div class="tasks">${list.map(t => tdRow(t, a, false)).join('')}</div>` : empty('Nenhuma tarefa do planejamento para este dia.')) + (late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.map(t => tdRow(t, a, true)).join('')}</div>` : '');
   } else if (v === 'semana') {
     const days = Array.from({ length: 7 }, (_, i) => addDays(a, i));
-    h = `<div class="tdweek">${days.map(d => { const l = T.filter(t => t.due?.date === d).sort(ord); return `<div class="tdday${d === today() ? ' today' : ''}"><div class="agday" style="margin:0 0 4px">${esc(brDay(d))}</div>${l.length ? `<div class="tasks">${l.map(t => tdRow(t, d, false)).join('')}</div>` : '<div class="muted" style="font-size:12.5px">—</div>'}</div>`; }).join('')}</div>`;
+    const mp = maratonaPlans(a, addDays(a, 6)), pw = pipocaWeek(a, addDays(a, 6));
+    h = `<div class="tdweek">${days.map(d => { const l = T.filter(t => t.due?.date === d).sort(ord), media = [...mp, ...pw.days].filter(x => x.d === d).map(x => x.html).join(''); return `<div class="tdday${d === today() ? ' today' : ''}"><div class="agday" style="margin:0 0 4px">${esc(brDay(d))}</div>${l.length ? `<div class="tasks">${l.map(t => tdRow(t, d, false)).join('')}</div>` : ''}${media ? `<div class="tdmedia">${media}</div>` : ''}${!l.length && !media ? '<div class="muted" style="font-size:12.5px">—</div>' : ''}</div>`; }).join('')}</div>`
+      + (pw.fort.length ? `<div class="tdfort"><small>Pipoca · filmes da quinzena</small>${pw.fort.join('')}</div>` : '');
     const nod = T.filter(t => !t.due && tdProject('mes', a)?.id === t.project);
   } else if (v === 'mes') {
     const p = tdProject('mes', refIn(a, b)), first = pd(a).getDay(), lead = (first + 6) % 7, n = +b.slice(8), t0 = today();
