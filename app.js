@@ -1198,6 +1198,20 @@ function todoistCard(v, a, b, span = 's4') {
     h = `<div class="calgrid">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map(w => `<div class="calhead">${w}</div>`).join('')}${cells}</div>`
       + (undated.length ? `<div class="agday" style="margin-top:14px">Sem data · ${esc(p.name)}</div><div class="tasks">${undated.map(t => tdRow(t, a, false)).join('')}</div>` : '')
       + (!p ? '<p class="muted" style="font-size:12.5px;margin-top:8px">Não encontrei o projeto deste mês em "Meu planejamento"; o calendário mostra as tarefas com data de todos os projetos do planejamento.</p>' : '');
+  } else if (['trimestre', 'semestre', 'ano'].includes(v)) {
+    const p = tdProject(v, refIn(a, b)), t0 = today(), P = TD.data.projects || [];
+    const months = []; for (let m = a.slice(0, 7); m <= b.slice(0, 7); m = addMonths(m + '-01', 1).slice(0, 7)) months.push(m);
+    const badge = t => { const dd = t.due?.date; return dd ? `<span class="tdbadge${dd < t0 ? ' late' : dd === t0 ? ' now' : ''}"><b>${+dd.slice(8)}</b><small>${SEM[pd(dd).getDay()]}</small></span>` : '<span class="tdbadge none"><small>s/ data</small></span>'; };
+    const item = (t, showProj) => { const info = /^\*\s/.test(t.content), txt = info ? t.content.replace(/^\*\s+/, '') : t.content, proj = P.find(x => x.id === t.project)?.name || ''; return `<div class="tditem${info ? ' info' : ''}">${badge(t)}${info ? '' : `<input type="checkbox" data-act="td-close" data-id="${esc(t.id)}" style="accent-color:${TD_PRI[t.priority] || TD_PRI[1]}">`}<span class="t"><b>${esc(txt)}</b>${showProj && proj ? `<small>${esc(proj)}</small>` : ''}</span></div>`; };
+    const own = p ? T.filter(t => t.project === p.id && !t.due).sort(ord) : [];
+    const cards = months.map(m => {
+      const mp = tdProject('mes', m + '-01'), dated = T.filter(t => t.due?.date && t.due.date.slice(0, 7) === m).sort(ord), und = mp ? T.filter(t => t.project === mp.id && !t.due).sort(ord) : [];
+      const all = [...dated, ...und], cur = m === t0.slice(0, 7), past = m < t0.slice(0, 7);
+      return `<div class="tdmonth${cur ? ' cur' : ''}${past ? ' past' : ''}"><div class="tdmhead"><b>${MES[+m.slice(5) - 1]}</b><span class="tag">${all.length}</span></div>${all.length ? `<div class="tdmlist">${all.slice(0, v === 'ano' ? 5 : 8).map(t => item(t, true)).join('')}${all.length > (v === 'ano' ? 5 : 8) ? `<div class="muted" style="font-size:12px;padding:4px 2px">+ ${all.length - (v === 'ano' ? 5 : 8)} tarefa(s)</div>` : ''}</div>` : '<div class="muted" style="font-size:12.5px;padding:6px 2px">Nada marcado.</div>'}</div>`;
+    }).join('');
+    h = (own.length ? `<div class="agday" style="margin-top:0">${esc(p.name)} · sem data</div><div class="tdown">${own.map(t => item(t, false)).join('')}</div>` : '')
+      + `<div class="tdmonths m${months.length}">${cards}</div>`
+      + (!p ? '<p class="muted" style="font-size:12.5px;margin-top:8px">Não encontrei o projeto deste período em "Meu planejamento"; os meses mostram as tarefas com data de todo o planejamento.</p>' : '');
   } else {
     const p = tdProject(v, refIn(a, b));
     if (!p) h = empty('Não encontrei no Todoist o projeto deste período dentro de "Meu planejamento".');
