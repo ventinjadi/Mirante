@@ -757,14 +757,14 @@ function grifoQuotes(a, b) { return rowsP(D.grifo).filter(q => q.text && q.marke
 let quoteBusy = false;
 function heroPool(a) {
   const last = grifoQuotes(addDays(a, -7), addDays(a, -1));
-  return last.length ? { list: last, last: true } : { list: rowsP(D.grifo).filter(q => q.text && (!q.marked || q.marked < a)).sort((x, y) => String(y.marked || '').localeCompare(String(x.marked || ''))), last: false };
+  return last.length ? { list: last, last: true } : { list: rowsP(D.grifo).filter(q => q.text).sort((x, y) => String(y.marked || '').localeCompare(String(x.marked || ''))), last: false };
 }
 function heroSemana(a, b) {
   const P = heroPool(a), all = P.list, pick = D.mirante?.quoteWeek?.[a];
   const q = all.find(x => (x.id || x._id) === pick) || all[seeded(a, all.length)];
   if (!q) return `<section class="card hero s8"><div class="eyebrow">Semana de ${br(a)} a ${br(b)}</div><div class="quote">Uma semana de cada vez.</div><div class="meta">Marque frases no Grifo para vê-las aqui.</div>${deco}</section>`;
   const swap = all.length > 1 ? `<button class="btn" style="background:#fff9;margin-left:8px" data-act="quote-swap" data-week="${a}" data-cur="${esc(q.id || q._id)}"${quoteBusy ? ' disabled' : ''}>↻ Trocar frase</button>` : '';
-  return `<section class="card hero s8"><div class="eyebrow">Grifo · ${P.last ? 'frase da semana passada' + (all.length > 1 ? ' · ' + all.length + ' marcadas' : '') : 'nenhuma frase na semana passada · uma das anteriores'}</div><div class="quote${q.text.length > 140 ? ' sm' : ''}">“${esc(q.text)}”</div><div class="meta">${esc([q.author, q.title].filter(Boolean).join(' · '))}${q.marked ? ' · ' + esc(br(q.marked)) : ''}</div><div style="display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:1"><a class="btn" href="${APPS.grifo.url}" target="_blank" rel="noopener">Abrir o Grifo ↗</a>${swap}</div>${deco}</section>`;
+  return `<section class="card hero s8"><div class="eyebrow">Grifo · ${P.last ? 'frase da semana passada' + (all.length > 1 ? ' · ' + all.length + ' marcadas' : '') : 'nenhuma frase na semana passada · uma das suas frases'}</div><div class="quote${q.text.length > 140 ? ' sm' : ''}">“${esc(q.text)}”</div><div class="meta">${esc([q.author, q.title].filter(Boolean).join(' · '))}${q.marked ? ' · ' + esc(br(q.marked)) : ''}</div><div style="display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:1"><a class="btn" href="${APPS.grifo.url}" target="_blank" rel="noopener">Abrir o Grifo ↗</a>${swap}</div>${deco}</section>`;
 }
 async function quoteSwap(week, cur) {
   const list = heroPool(week).list.filter(q => (q.id || q._id) !== cur); if (!list.length || quoteBusy) return;
