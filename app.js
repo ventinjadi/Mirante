@@ -70,7 +70,7 @@ const refIn = (a, b) => { const t = today(); return t < a ? a : t > b ? b : t; }
 /* ---------- apps ---------- */
 const app = (n, repo, icon, extra = {}) => ({ n, url: GH + repo + '/', icon: GH + repo + '/' + icon, ...extra });
 const APPS = {
-  agenda: { n: 'Google Agenda', url: 'https://calendar.google.com/', icon: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#e7ebe1"/><rect x="10" y="12" width="28" height="26" rx="5" fill="#fff" stroke="#4f6b58" stroke-width="3"/><path d="M10 19h28M17 9v6M31 9v6" stroke="#4f6b58" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="29" r="4" fill="#e9b872"/></svg>') },
+  agenda: { n: 'Google Agenda', url: 'https://calendar.google.com/', icon: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#e7ebe1"/><rect x="10" y="12" width="28" height="26" rx="5" fill="#fff" stroke="#d4553a" stroke-width="3"/><path d="M10 19h28M17 9v6M31 9v6" stroke="#d4553a" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="29" r="4" fill="#f0913a"/></svg>') },
   mare: app('Maré', 'Mare', 'icon.svg'), pausa: app('Pausa', 'Pausa', 'icon-192-v4.png'), menu: app('Menu', 'Menu', 'icon.svg'),
   gota: app('Gota', 'Gota', 'icon.svg'), estante: app('Estante', 'Estante', 'icon.svg'), pulso: app('Pulso', 'Pulso', 'icon.svg'),
   acervo: app('Acervo', 'Acervo', 'icon.svg'), ritmo: app('Ritmo', 'Ritmo', 'icon-192.png'), degrau: app('Degrau', 'degrau', 'icon.svg'),
@@ -176,14 +176,14 @@ const bar = (p, color) => `<div class="bar"><i style="width:${Math.round(p)}%${c
 function safe(fn, ...args) { try { return fn(...args); } catch (e) { console.error(e); return `<section class="card s4"><div class="err">Não consegui montar este resumo (${esc(e.message)}).</div></section>`; } }
 function ring(p, label, text) {
   const r = 52, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, p || 0));
-  return `<div class="ringwrap"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#e4ebe1" stroke-width="12"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="#5f8268" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v / 100)}"/></svg><b>${p == null ? '—' : Math.round(v) + '%'}</b></div><div><b>${esc(label)}</b><p>${text}</p></div></div>`;
+  return `<div class="ringwrap"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#f6e2d8" stroke-width="12"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="#e0663f" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v / 100)}"/></svg><b>${p == null ? '—' : Math.round(v) + '%'}</b></div><div><b>${esc(label)}</b><p>${text}</p></div></div>`;
 }
 function tile(k, color, value, label, p, left = '', right = '', action = '') {
   const inner = `<span class="ic"><img src="${esc(APPS[k].icon)}" alt=""></span><span class="v">${value}</span><span class="l">${esc(label)}</span>${p == null ? '' : bar(p)}<span class="row"><span>${left}</span><span>${right}</span></span>`;
   if (!action) return `<a class="tile t-${color}" href="${esc(APPS[k].url)}" target="_blank" rel="noopener">${inner}</a>`;
   return `<div class="tile t-${color} has-act"><a class="cover-link" href="${esc(APPS[k].url)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(APPS[k].n)}"></a>${inner}${action}</div>`;
 }
-const deco = `<svg class="deco" viewBox="0 0 240 140" aria-hidden="true"><circle cx="170" cy="40" r="24" fill="#f3d59f"/><path d="M0 120c40-40 80-52 130-36 34 11 70 2 110-26v82H0z" fill="#c3d6be"/><path d="M0 140c60-28 120-34 180-16 22 7 42 6 60 0v16z" fill="#9fbb9c"/></svg>`;
+const deco = `<svg class="deco" viewBox="0 0 240 140" aria-hidden="true"><circle cx="170" cy="78" r="34" fill="#f8c77a"/><path d="M0 112c40-30 80-40 130-28 34 8 70 2 110-20v76H0z" fill="#f6a98a"/><path d="M0 140c60-24 120-30 180-14 22 6 42 5 60 0v14z" fill="#e9785a"/></svg>`;
 
 /* ===================== cálculos por app ===================== */
 const rowsP = (rows, k) => (rows || []).filter(r => (!k || r.kind === k) && r.payload && !r.payload.deleted).map(r => ({ ...r.payload, _id: r.id }));
@@ -378,7 +378,7 @@ function moonSvg(phase) {
     ? `M${c} ${c - r} A${r} ${r} 0 0 1 ${c} ${c + r} A${rx} ${r} 0 0 ${crescent ? 0 : 1} ${c} ${c - r}Z`
     : `M${c} ${c - r} A${r} ${r} 0 0 0 ${c} ${c + r} A${rx} ${r} 0 0 ${crescent ? 1 : 0} ${c} ${c - r}Z`;
   const craters = '<circle cx="38" cy="36" r="7"/><circle cx="62" cy="58" r="9"/><circle cx="44" cy="68" r="5"/><circle cx="66" cy="32" r="4"/>';
-  return `<svg class="moon" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="moonLit"><path d="${lit}"/></clipPath></defs><circle cx="${c}" cy="${c}" r="${r + 3}" fill="#f6efd9" opacity=".35"/><g transform="translate(100 0) scale(-1 1)"><circle cx="${c}" cy="${c}" r="${r}" fill="#55665b"/><g fill="#4b5b51">${craters}</g><g clip-path="url(#moonLit)"><circle cx="${c}" cy="${c}" r="${r}" fill="#f7efd6"/><g fill="#e6dcbc">${craters}</g></g></g></svg>`;
+  return `<svg class="moon" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="moonLit"><path d="${lit}"/></clipPath></defs><circle cx="${c}" cy="${c}" r="${r + 3}" fill="#f6efd9" opacity=".35"/><g transform="translate(100 0) scale(-1 1)"><circle cx="${c}" cy="${c}" r="${r}" fill="#7a5148"/><g fill="#6d463e">${craters}</g><g clip-path="url(#moonLit)"><circle cx="${c}" cy="${c}" r="${r}" fill="#f7efd6"/><g fill="#e6dcbc">${craters}</g></g></g></svg>`;
 }
 function heroDia(d) {
   const A = astralDay(d);
@@ -486,7 +486,7 @@ function fichCard(d, span = 's4') {
   if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span });
   const F = fich(), G = F.goals(d);
   const tasks = (F.F.tasks || []).filter(t => !t.done && (t.day === d || (t.due && t.due <= addDays(d, 7)) || t.week === monday(d))).slice(0, 5);
-  const goals = G.length ? `<div class="list">${G.map(g => `<div class="li"><span class="dot" style="background:${esc(g.t.color || '#4f6b58')}"></span><span class="t"><b>${esc(g.t.name)}</b>${bar(g.p * 100, g.t.color)}<small>${hm(g.m)} de ${hm(g.g)} ${g.per === 'week' ? 'na semana' : 'no ' + PER[g.per]}</small></span><span class="r">${Math.round(g.p * 100)}%</span></div>`).join('')}</div>` : empty('Nenhuma meta de horas definida nos temas.');
+  const goals = G.length ? `<div class="list">${G.map(g => `<div class="li"><span class="dot" style="background:${esc(g.t.color || '#d4553a')}"></span><span class="t"><b>${esc(g.t.name)}</b>${bar(g.p * 100, g.t.color)}<small>${hm(g.m)} de ${hm(g.g)} ${g.per === 'week' ? 'na semana' : 'no ' + PER[g.per]}</small></span><span class="r">${Math.round(g.p * 100)}%</span></div>`).join('')}</div>` : empty('Nenhuma meta de horas definida nos temas.');
   return card('fichario', `<div class="kv"><div><small>Hoje</small><b>${hm(F.minutes(null, d, d))}</b></div><div><small>Na semana</small><b>${hm(F.minutes(null, monday(d), addDays(monday(d), 6)))}</b></div></div><h3 style="font-size:13px;margin:14px 0 4px;color:var(--muted)">METAS</h3>${goals}${tasks.length ? `<h3 style="font-size:13px;margin:12px 0 4px;color:var(--muted)">TAREFAS</h3><div class="list">${tasks.map(t => `<div class="li"><span class="dot" style="background:#d77a4a"></span><span class="t"><b>${esc(t.title)}</b><small>${esc(F.name(t.topic))}</small></span><span class="r">${t.due ? 'até ' + br(t.due) : t.day ? br(t.day) : ''}</span></div>`).join('')}</div>` : ''}`, { span, title: 'Fichário · metas' });
 }
 function camarimCard(d) {
@@ -551,7 +551,7 @@ function podioCard(a, b) {
   const ev = [...m.values()].filter(x => !x.deleted && x.date >= a && x.date <= b).sort((x, y) => (y.priority || 0) - (x.priority || 0) || x.date.localeCompare(y.date) || String(x.time || '').localeCompare(String(y.time || '')));
   const top = ev.slice(0, 7).sort((x, y) => x.date.localeCompare(y.date) || String(x.time || '').localeCompare(String(y.time || '')));
   const sumy = C?.weekStart === a && C.summary ? `<p style="margin:0 0 10px;font-size:14px">${esc(C.summary)}</p>` : '';
-  return card('podio', sumy + (top.length ? `<div class="list">${top.map(e => `<div class="li"><span class="dot" style="background:${e.priority >= 3 ? '#d77a4a' : '#4f6b58'}"></span><span class="t"><b>${esc(e.title)}</b><small>${esc([e.comp || e.sport, e.result || e.watch].filter(Boolean).join(' · '))}</small></span><span class="r">${esc(brDay(e.date))}<br>${esc(e.time || '')}</span></div>`).join('')}</div>${ev.length > top.length ? `<p class="muted" style="font-size:13px">+ ${ev.length - top.length} evento(s) na semana</p>` : ''}` : empty('Nenhum evento curado para esta semana.')), { span: 's7', title: 'Pódio · destaques da semana' });
+  return card('podio', sumy + (top.length ? `<div class="list">${top.map(e => `<div class="li"><span class="dot" style="background:${e.priority >= 3 ? '#d77a4a' : '#d4553a'}"></span><span class="t"><b>${esc(e.title)}</b><small>${esc([e.comp || e.sport, e.result || e.watch].filter(Boolean).join(' · '))}</small></span><span class="r">${esc(brDay(e.date))}<br>${esc(e.time || '')}</span></div>`).join('')}</div>${ev.length > top.length ? `<p class="muted" style="font-size:13px">+ ${ev.length - top.length} evento(s) na semana</p>` : ''}` : empty('Nenhum evento curado para esta semana.')), { span: 's7', title: 'Pódio · destaques da semana' });
 }
 function vitrolaCard(a) {
   if (!D.discos) return card('vitrola', errOf('discos') || empty('Carregando…'));
@@ -635,7 +635,7 @@ function viewSemana() {
 function piaoCard(period, span = 's7') {
   const G = piaoGoals(period); if (!G) return card('piao', errOf('piao') || empty('Carregando…'), { span });
   if (!G.length) return card('piao', empty('Nenhuma meta do Pião para este período.'), { span, title: 'Pião · metas' });
-  return card('piao', `<div class="list">${G.map(x => { const ok = x.p >= 100, behind = x.exp != null && x.p != null && x.p + 0.5 < x.exp; return `<div class="li"><span class="dot" style="background:${esc(x.area?.color || '#4f6b58')}"></span><span class="t"><b>${esc(x.g.title)}</b>${bar(x.p ?? 0, x.area?.color)}<small>${esc(x.area?.name || '')}${x.g.link ? ' · ' + (x.v == null ? 'lendo…' : piaoFmt(x.g.link, x.v) + ' de ' + piaoFmt(x.g.link, x.g.link.target)) : ' · ' + Math.round(x.p) + '%'}${x.exp != null && !ok ? ' · esperado até hoje: ' + Math.round(x.exp) + '%' : ''}</small></span><span class="r">${ok ? '<span class="tag ok">meta batida</span>' : behind ? '<span class="tag warn">abaixo do ritmo</span>' : x.exp != null ? '<span class="tag ok">no ritmo</span>' : ''}</span></div>`; }).join('')}</div>`, { span, title: 'Pião · metas' });
+  return card('piao', `<div class="list">${G.map(x => { const ok = x.p >= 100, behind = x.exp != null && x.p != null && x.p + 0.5 < x.exp; return `<div class="li"><span class="dot" style="background:${esc(x.area?.color || '#d4553a')}"></span><span class="t"><b>${esc(x.g.title)}</b>${bar(x.p ?? 0, x.area?.color)}<small>${esc(x.area?.name || '')}${x.g.link ? ' · ' + (x.v == null ? 'lendo…' : piaoFmt(x.g.link, x.v) + ' de ' + piaoFmt(x.g.link, x.g.link.target)) : ' · ' + Math.round(x.p) + '%'}${x.exp != null && !ok ? ' · esperado até hoje: ' + Math.round(x.exp) + '%' : ''}</small></span><span class="r">${ok ? '<span class="tag ok">meta batida</span>' : behind ? '<span class="tag warn">abaixo do ritmo</span>' : x.exp != null ? '<span class="tag ok">no ritmo</span>' : ''}</span></div>`; }).join('')}</div>`, { span, title: 'Pião · metas' });
 }
 function heroLongo(v, a, b) {
   const t = today(), period = piaoKey(v, ref), G = piaoGoals(period) || [];
@@ -699,7 +699,7 @@ function cultivoCard(a, b) {
   const t = today(), ps = (S.promises || []).filter(p => p.start <= b && p.end >= a).sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
   if (!ps.length) return card('cultivo', empty('Nenhuma promessa neste período.'), { span: 's12', title: 'Cultivo · promessas' });
   const doneOf = p => Math.max(0, Math.floor(Number(p.creditedDays) || 0)) + Object.keys(p.log || {}).filter(k => (p.prayerIds?.length || 0) > 0 && p.prayerIds.every(id => (p.log[k] || []).includes(id))).length;
-  return card('cultivo', `<div class="cols2">${ps.map(p => { const d = doneOf(p), tot = Number(p.days) || 1, todayOk = (p.prayerIds?.length || 0) > 0 && p.prayerIds.every(id => (p.log?.[t] || []).includes(id)); return `<div class="li" style="border:0"><span class="t"><b>${esc(p.name)}</b>${bar(pct(d, tot), '#5f8268')}<small>${p.start > t ? 'Começa em ' + br(p.start) : d + ' de ' + tot + ' dias'} · até ${br(p.end)}${p.start <= t && p.end >= t ? (todayOk ? ' · <span class="tag ok">rezada hoje</span>' : ' · <span class="tag warn">falta hoje</span>') : ''}</small></span></div>`; }).join('')}</div>`, { span: 's12', title: 'Cultivo · promessas' });
+  return card('cultivo', `<div class="cols2">${ps.map(p => { const d = doneOf(p), tot = Number(p.days) || 1, todayOk = (p.prayerIds?.length || 0) > 0 && p.prayerIds.every(id => (p.log?.[t] || []).includes(id)); return `<div class="li" style="border:0"><span class="t"><b>${esc(p.name)}</b>${bar(pct(d, tot), '#e0663f')}<small>${p.start > t ? 'Começa em ' + br(p.start) : d + ' de ' + tot + ' dias'} · até ${br(p.end)}${p.start <= t && p.end >= t ? (todayOk ? ' · <span class="tag ok">rezada hoje</span>' : ' · <span class="tag warn">falta hoje</span>') : ''}</small></span></div>`; }).join('')}</div>`, { span: 's12', title: 'Cultivo · promessas' });
 }
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
