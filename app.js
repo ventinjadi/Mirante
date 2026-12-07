@@ -314,29 +314,39 @@ function piaoGoals(period) {
 /* ===================== cartões ===================== */
 /* rola a agenda até o próximo compromisso (só na primeira vez de cada período) */
 let agScrolled = '';
+const AGSEL = {};
 function scrollAgenda() {
-  const box = document.querySelector('.agscroll'), key = view + ref;
+  const box = document.querySelector('.agscroll'), key = view + ref + (box?.dataset.key || '');
   if (!box || agScrolled === key || !box.querySelector('.ev')) return;
   agScrolled = key;
   const t = today(), next = box.querySelector('.ev:not(.past)'), heads = [...box.querySelectorAll('.agday[data-day]')].find(h => h.dataset.day >= t);
-  const target = view === 'dia' ? next : heads;
+  const target = view === 'dia' || box.dataset.key ? (box.dataset.key && box.dataset.key !== t ? null : next) : heads;
   if (target) box.scrollTop = Math.max(0, target.offsetTop - box.offsetTop - 6);
 }
 function agendaCard(a, b, o = {}) {
   const k = a + '|' + b, c = CAL.cache[k];
   if (CAL.state !== 'disconnected' && !c) loadCal(a, b);
-  let body;
+  let body, picker = '', pickDay = '';
   if (CAL.state === 'disconnected') body = `<p class="muted" style="margin-top:0">Conecte sua conta para ver os compromissos aqui.</p><button class="primary" data-act="cal-connect">Conectar Google Agenda</button>`;
   else if (CAL.state === 'reconnect') body = `<div class="err">${esc(CAL.err)}</div><button class="primary" data-act="cal-connect" style="margin-top:8px">Reconectar</button>`;
   else if (!c || (c.loading && !c.list)) body = empty('Carregando a agenda…');
   else if (!c.list) body = `<div class="err">${esc(CAL.err || 'Não consegui ler a agenda.')}</div><button data-act="cal-retry" style="margin-top:8px">Tentar de novo</button>`;
   else {
     const now = Date.now(), byDay = {};
-    c.list.forEach(e => { let d = e.allDay ? e.start : ymd(new Date(e.start)); if (d < a) d = a; (byDay[d] ||= []).push(e); });
+    c.list.forEach(e => {
+      if (e.allDay) { const end = e.end && e.end > e.start ? e.end : addDays(e.start, 1); for (let d = e.start < a ? a : e.start; d < end && d <= b; d = addDays(d, 1)) (byDay[d] ||= []).push(e); }
+      else { let d = ymd(new Date(e.start)); if (d < a) d = a; (byDay[d] ||= []).push(e); }
+    });
+    if (o.picker) {
+      const t = today(), sel = AGSEL[a] && AGSEL[a] >= a && AGSEL[a] <= b ? AGSEL[a] : (t >= a && t <= b ? t : a);
+      picker = `<div class="agpick">${Array.from({ length: 7 }, (_, i) => addDays(a, i)).map(d => `<button data-act="ag-day" data-week="${a}" data-day="${d}" class="${d === sel ? 'on' : ''}${d === t ? ' today' : ''}"><small>${SEM[pd(d).getDay()]}</small><b>${pd(d).getDate()}</b><i${byDay[d]?.length ? '' : ' class="none"'}></i></button>`).join('')}</div>`;
+      for (const d of Object.keys(byDay)) if (d !== sel) delete byDay[d];
+      pickDay = sel;
+    }
     const days = Object.keys(byDay).sort(), max = o.max || 200; let shown = 0, html = '';
     for (const d of days) {
       if (shown >= max) break;
-      if (a !== b) html += `<div class="agday" data-day="${d}">${d === today() ? 'Hoje · ' : ''}${esc(brDay(d))}</div>`;
+      if (a !== b && !o.picker) html += `<div class="agday" data-day="${d}">${d === today() ? 'Hoje · ' : ''}${esc(brDay(d))}</div>`;
       for (const e of byDay[d]) {
         if (shown++ >= max) break;
         const past = !e.allDay && new Date(e.end) < now, href = safeUrl(e.link) || APPS.agenda.url;
@@ -344,10 +354,10 @@ function agendaCard(a, b, o = {}) {
       }
     }
     const total = c.list.length;
-    body = (html || empty(a === b ? 'Nenhum compromisso neste dia.' : 'Nenhum compromisso neste período.')) + (total > max ? `<p class="muted" style="font-size:13px">+ ${total - max} compromisso(s) no período.</p>` : '') + (c.warn?.length ? `<p class="err">${esc(c.warn.join('; '))}</p>` : '');
+    body = (html || empty(a === b || o.picker ? 'Nenhum compromisso neste dia.' : 'Nenhum compromisso neste período.')) + (total > max ? `<p class="muted" style="font-size:13px">+ ${total - max} compromisso(s) no período.</p>` : '') + (c.warn?.length ? `<p class="err">${esc(c.warn.join('; '))}</p>` : '');
   }
   setTimeout(scrollAgenda, 0);
-  return card('agenda', `<div class="list agscroll">${body}</div>`, { span: o.span || 's4', title: o.title || 'Agenda' });
+  return card('agenda', `${picker}<div class="list agscroll${picker ? ' short' : ''}" data-key="${pickDay}">${body}</div>`, { span: o.span || 's4', title: o.title || 'Agenda' });
 }
 
 /* ---------- DIA ---------- */
@@ -741,7 +751,7 @@ function sequenciaCard() {
 function viewSemana() {
   const [a, b] = rangeOf('semana', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
-  ${agendaCard(a, b, { span: 's5' })}${safe(podioCard, a, b)}
+  ${agendaCard(a, b, { span: 's5', picker: true })}${safe(podioCard, a, b)}
   ${safe(vitrolaCard, a)}${safe(etiquetaCard)}${safe(postalCard, a, b)}
   ${safe(grifoCard, a)}${prosaDivaCard(a, b)}
   ${safe(ensaioCard, a, b)}${safe(pulsoCard, a)}${safe(pautaCard, r)}
@@ -1054,6 +1064,7 @@ document.addEventListener('click', async e => {
   if (act === 'cal-connect') connectCal();
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();
+  if (act === 'ag-day') { AGSEL[a.dataset.week] = a.dataset.day; render(); }
   if (act === 'inbox-toggle') { INBOX.open = !INBOX.open; render(); }
   if (act === 'pin-swap') swapPin(a.dataset.day, a.dataset.cur);
   if (act === 'spend') spendForm(a.dataset.cat);
