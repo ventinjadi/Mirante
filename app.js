@@ -418,16 +418,36 @@ function quickDia() {
   return `<section class="card s6"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
 }
 const PERIOD = { morning: 'Manhã', afternoon: 'Tarde', night: 'Noite', daily: 'Dia' };
+/* rótulos, cores e emojis iguais aos do Maré */
+const MARE_FAM = { alegria: ['Alegria', '#f1e78b'], medo: ['Medo', '#acd59c'], surpresa: ['Surpresa', '#9fd6d9'], tristeza: ['Tristeza', '#9cafd7'], amor: ['Amor', '#de88ad'], raiva: ['Raiva', '#eda69a'] };
+const MARE_CTX = { home: ['🏠', 'Em casa'], nature: ['🌿', 'Na natureza'], ac: ['❄️', 'No ar-condicionado'], people: ['👥', 'Com pessoas'] };
+const MARE_HEALTH = { great: ['😄', 'Muito bem', '#57ad82'], ok: ['🙂', 'Tudo bem', '#99ce9c'], 'so-so': ['😐', 'Mais ou menos', '#e4c17c'], bad: ['🤒', 'Mal', '#e49670'], 'very-bad': ['😷', 'Muito mal', '#d56b76'] };
+const MARE_SCALE = { energy: ['Energia', ['#425d85', '#5689b5', '#9cc1da', '#91c8ab', '#4cb08e']], stress: ['Estresse', ['#78baa5', '#a5c88f', '#e5cc83', '#e9a067', '#dc6d78']], discipline: ['Disciplina', ['#586579', '#718fa7', '#a6bed0', '#8bc2ae', '#54a685']], focus: ['Foco', ['#586579', '#718fa7', '#a6bed0', '#8bc2ae', '#54a685']] };
+const MARE_LV = ['muito baixo', 'baixo', 'médio', 'alto', 'muito alto'];
+function mareVals(w, k) { const v = w?.[k + 'Values'] || {}; return (w?.[k + 'Mode'] === 'period' ? ['morning', 'afternoon', 'night'].map(p => v[p]) : [v.daily]).filter(x => x != null && x !== ''); }
 function mareCard(d, span = 's4') {
   if (D.emo == null && D.well == null) return card('mare', errOf('emo', 'well') || empty('Carregando…'), { span });
-  const es = (D.emo || []).filter(e => e.date === d), w = (D.well || []).find(x => x.date === d)?.details;
+  const order = ['daily', 'morning', 'afternoon', 'night'];
+  let es = (D.emo || []).filter(e => e.date === d).sort((a, b) => order.indexOf(a.period) - order.indexOf(b.period));
+  if (es.some(e => e.period === 'daily')) es = es.filter(e => e.period === 'daily');
+  const w = (D.well || []).find(x => x.date === d)?.details;
   let h = '';
-  if (es.length) {
-    const en = es.map(e => num(e.energy)).filter(v => v != null), st = es.map(e => num(e.stress)).filter(v => v != null);
-    h += `<div class="list">${es.sort((a, b) => Object.keys(PERIOD).indexOf(a.period) - Object.keys(PERIOD).indexOf(b.period)).map(e => `<div class="li"><span class="dot" style="background:#8463c4"></span><span class="t"><b>${esc(e.specific || e.group_name || e.family || 'Emoção')}</b><small>${esc([PERIOD[e.period] || e.period, e.family].filter(Boolean).join(' · '))}</small></span></div>`).join('')}</div>`;
-    if (en.length || st.length) h += `<div class="kv">${en.length ? `<div><small>Energia média</small><b>${fmt(sum(en) / en.length, 1)}</b></div>` : ''}${st.length ? `<div><small>Estresse médio</small><b>${fmt(sum(st) / st.length, 1)}</b></div>` : ''}</div>`;
-  } else h += empty('Nenhuma emoção registrada hoje.');
-  if (w) { const t = []; if (w.anxiety?.occurred === true) t.push('<span class="tag warn">Ansiedade registrada</span>'); if (w.anxiety?.occurred === false) t.push('<span class="tag ok">Sem ansiedade</span>'); const c = (w.conflict?.events || []).length; if (c) t.push(`<span class="tag bad">${c} conflito(s)</span>`); else if (w.conflict?.occurred === false) t.push('<span class="tag ok">Sem conflitos</span>'); if (t.length) h += `<div style="margin-top:10px">${t.join('')}</div>`; }
+  if (es.length) h += `<div class="emos">${es.map(e => { const f = MARE_FAM[e.family] || [e.family || '', '#e3e8df']; return `<div class="emo" style="--fam:${f[1]}"><b>${esc(e.specific || e.group_name || f[0])}</b><small>${esc([e.period !== 'daily' ? PERIOD[e.period] : '', f[0], e.specific && e.group_name ? e.group_name : ''].filter(Boolean).join(' · '))}</small></div>`; }).join('')}</div>`;
+  const scales = Object.entries(MARE_SCALE).map(([k, [name, cols]]) => {
+    let vs = mareVals(w, k).map(Number).filter(n => n >= 1 && n <= 5);
+    if (!vs.length && (k === 'energy' || k === 'stress')) vs = es.map(e => num(e[k])).filter(n => n >= 1 && n <= 5);
+    if (!vs.length) return '';
+    const v = Math.round(sum(vs) / vs.length);
+    return `<div class="scale5" title="${esc(name)}: ${MARE_LV[v - 1]}${vs.length > 1 ? ' (média de ' + vs.length + ' registros)' : ''}"><span>${esc(name)}</span><span class="dots">${[1, 2, 3, 4, 5].map(i => `<i style="${i <= v ? 'background:' + cols[v - 1] : ''}"></i>`).join('')}</span><small>${MARE_LV[v - 1]}</small></div>`;
+  }).join('');
+  if (scales) h += `<div class="scales">${scales}</div>`;
+  const tags = [];
+  const hv = mareVals(w, 'health').at(-1); if (MARE_HEALTH[hv]) tags.push(`<span class="tag" style="background:${MARE_HEALTH[hv][2]}33">${MARE_HEALTH[hv][0]} Saúde: ${MARE_HEALTH[hv][1].toLowerCase()}</span>`);
+  const ctx = [...new Set(mareVals(w, 'contexts').flat())].filter(c => MARE_CTX[c]); ctx.forEach(c => tags.push(`<span class="tag">${MARE_CTX[c][0]} ${MARE_CTX[c][1]}</span>`));
+  if (w?.anxiety?.occurred === true) tags.push(`<span class="tag warn">Crise de ansiedade${w.anxiety.count > 1 ? ' ×' + w.anxiety.count : ''}</span>`); else if (w?.anxiety?.occurred === false) tags.push('<span class="tag ok">Sem crise de ansiedade</span>');
+  const nc = (w?.conflict?.events || []).length; if (nc || w?.conflict?.occurred === true) tags.push(`<span class="tag bad">${nc || 1} conflito(s)</span>`); else if (w?.conflict?.occurred === false) tags.push('<span class="tag ok">Sem conflitos</span>');
+  if (tags.length) h += `<div style="margin-top:10px">${tags.join('')}</div>`;
+  if (!h) h = empty(d === today() ? 'Você ainda não registrou como está hoje.' : 'Sem registro neste dia.') + `<a class="btn" style="background:var(--sage2)" href="${APPS.mare.url}" target="_blank" rel="noopener">Registrar no Maré ↗</a>`;
   return card('mare', h, { span });
 }
 function menuCard(d, span = 's4') {
