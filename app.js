@@ -422,9 +422,8 @@ function corpoDia(d) {
   const H = degrau(d), C = (D.cuidado || []).filter(r => r.day === d).sort((a, b) => String(a.data?.time || a.created_at).localeCompare(String(b.data?.time || b.created_at)));
   const ur = C.filter(r => r.kind === 'urine'), st = C.filter(r => r.kind === 'stool'), none = C.some(r => r.kind === 'none');
   const dot = (c, t, cls = '') => `<i class="cdot${cls}" style="background:${c}" title="${esc(t)}"></i>`;
-  const urDots = ur.map(r => { const v = Math.min(8, Math.max(1, +r.data?.value || 4)); return dot(URINE[v - 1], (r.data?.time ? r.data.time + ' · ' : '') + URINE_N[v - 1]); }).join('');
-  const stDots = st.map(r => { const v = Math.min(7, Math.max(1, +r.data?.value || 4)); return dot('#7a4a2e', (r.data?.time ? r.data.time + ' · ' : '') + 'Bristol ' + v + ' · ' + BRISTOL[v - 1]); }).join('');
-  const body = D.cuidado ? `<a class="corpo" href="${esc(APPS.cuidado.url)}" target="_blank" rel="noopener" title="Abrir o Cuidado"><span><small>xixi</small>${urDots || '<i class="cdot empty"></i>'}<em>${ur.length || ''}</em></span><span><small>cocô</small>${stDots || (none ? '<em>nenhum</em>' : '<i class="cdot empty"></i>')}<em>${st.length || ''}</em></span></a>` : (errOf('cuidado') || '');
+  const dots = C.filter(r => r.kind === 'urine' || r.kind === 'stool').map(r => r.kind === 'urine' ? dot('#e8c84a', (r.data?.time ? r.data.time + ' · ' : '') + 'xixi') : dot('#7a4a2e', (r.data?.time ? r.data.time + ' · ' : '') + 'cocô')).join('');
+  const body = D.cuidado ? `<a class="corpo" href="${esc(APPS.cuidado.url)}" target="_blank" rel="noopener" title="Cuidado · ${ur.length} xixi, ${st.length} cocô${none ? ' (sem evacuação)' : ''}"><small>cuidados</small>${dots || '<i class="cdot empty"></i>'}</a>` : (errOf('cuidado') || '');
   let habits = '';
   if (H) {
     const list = H.filter(x => x.sched || x.weekly);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="48">
+<meta name="mirante-version" content="49">
 <meta name="theme-color" content="#fff8f0">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -97,8 +97,8 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 /* ring */
 .ringcard{display:flex;flex-direction:column}
 .corpocard{display:flex;flex-direction:column}
-.corpo{display:flex;gap:8px;text-decoration:none;color:inherit;margin-bottom:12px}.corpo>span{flex:1;display:flex;align-items:center;flex-wrap:wrap;gap:4px;background:var(--sage3);border-radius:99px;padding:6px 11px;min-height:30px}.corpo small{font-size:11.5px;color:var(--muted);margin-right:3px}.corpo em{font-style:normal;font-size:11px;color:var(--muted);margin-left:auto}
-.cdot{width:9px;height:9px;border-radius:50%;display:inline-block;box-shadow:inset 0 0 0 1px #0000001a}.cdot.empty{background:transparent!important;box-shadow:inset 0 0 0 1px #c9b8ae;opacity:.6}
+.corpo{display:flex;align-items:center;flex-wrap:wrap;gap:4px;text-decoration:none;color:inherit;margin:-4px 0 12px}.corpo small{font-size:11px;color:var(--muted);margin-right:4px}
+.cdot{width:7px;height:7px;border-radius:50%;display:inline-block}.cdot.empty{background:transparent!important;box-shadow:inset 0 0 0 1px #c9b8ae;opacity:.6}
 .hstreaks{display:flex;flex-direction:column;gap:9px;overflow:auto;max-height:260px}.hs-top{display:flex;align-items:center;gap:7px;font-size:13px}.hs-top b{flex:1;font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hs-e{font-size:15px}.hs-n{font-size:11.5px;color:#a0471c;white-space:nowrap}
 .hs-month{display:grid;grid-template-columns:repeat(31,1fr);gap:2px;margin-top:5px}.hs-month i{width:100%;max-width:8px;aspect-ratio:1;border-radius:50%;background:#efe4dc}.hs-month i.ok{background:var(--hc)}.hs-month i.miss{background:#efe4dc}.hs-month i.today{background:transparent;box-shadow:inset 0 0 0 1.5px var(--hc)}.hs-month i.off{background:#f6efe9;transform:scale(.6)}.hs-month i.fut,.hs-month i.pre{background:transparent;box-shadow:inset 0 0 0 1px #eaded6}
 
@@ -260,6 +260,6 @@ dialog#dlg{border:0;border-radius:20px;padding:22px;width:min(440px,calc(100% - 
  <dialog id="dlg"></dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=48"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>
