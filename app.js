@@ -370,11 +370,21 @@ function astralDay(d) {
   astralCache = { k, v: { mi, sign: C.SIGNS[mi.sign]?.n, ...da } };
   return astralCache.v;
 }
+/* desenho da Lua como vista do Brasil (hemisfério sul: o lado iluminado aparece invertido) */
+function moonSvg(phase) {
+  const r = 46, c = 50, p = ((phase % 360) + 360) % 360, rad = p * Math.PI / 180, rx = Math.abs(Math.cos(rad)) * r;
+  const waxing = p < 180, crescent = waxing ? p < 90 : p > 270;
+  const lit = waxing
+    ? `M${c} ${c - r} A${r} ${r} 0 0 1 ${c} ${c + r} A${rx} ${r} 0 0 ${crescent ? 0 : 1} ${c} ${c - r}Z`
+    : `M${c} ${c - r} A${r} ${r} 0 0 0 ${c} ${c + r} A${rx} ${r} 0 0 ${crescent ? 1 : 0} ${c} ${c - r}Z`;
+  const craters = '<circle cx="38" cy="36" r="7"/><circle cx="62" cy="58" r="9"/><circle cx="44" cy="68" r="5"/><circle cx="66" cy="32" r="4"/>';
+  return `<svg class="moon" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="moonLit"><path d="${lit}"/></clipPath></defs><circle cx="${c}" cy="${c}" r="${r + 3}" fill="#f6efd9" opacity=".35"/><g transform="translate(100 0) scale(-1 1)"><circle cx="${c}" cy="${c}" r="${r}" fill="#55665b"/><g fill="#4b5b51">${craters}</g><g clip-path="url(#moonLit)"><circle cx="${c}" cy="${c}" r="${r}" fill="#f7efd6"/><g fill="#e6dcbc">${craters}</g></g></g></svg>`;
+}
 function heroDia(d) {
   const A = astralDay(d);
   if (!A) return `<section class="card hero s8"><div class="eyebrow">${esc(longDay(d))}</div><div class="quote">Um dia de cada vez, com calma e intenção.</div><div class="meta">${D.astral?.profile ? 'Carregando o céu do dia…' : 'Cadastre seu mapa no Astral para ver o texto do dia aqui.'}</div><a class="btn" href="${APPS.astral.url}" target="_blank" rel="noopener">Abrir o Astral ↗</a>${deco}</section>`;
   const tone = lv => lv === 0 ? 'ok' : lv === 2 ? 'warn' : '';
-  return `<section class="card hero s8"><div class="eyebrow">Astral · ${esc(A.mi.icon || '')} ${esc(A.mi.name)} em ${esc(A.sign || '')} · ${Math.round(A.mi.ill * 100)}% iluminada</div><div class="quote sm">${esc(A.summary)}</div><div class="chips">${A.areas.map(a => `<span class="tag ${tone(a.lv)}" title="${esc(a.text)}">${esc(a.i)} ${esc(a.n)}: ${esc(a.label)}</span>`).join('')}</div><a class="btn" href="${APPS.astral.url}" target="_blank" rel="noopener">Ver o dia no Astral ↗</a>${deco}</section>`;
+  return `<section class="card hero s8 withmoon"><div class="moonbox" title="${esc(A.mi.name)} · ${Math.round(A.mi.ill * 100)}% iluminada">${moonSvg(A.mi.phase)}<small>${esc(A.mi.name)}</small></div><div class="eyebrow">Astral · ${esc(A.mi.icon || '')} ${esc(A.mi.name)} em ${esc(A.sign || '')} · ${Math.round(A.mi.ill * 100)}% iluminada</div><div class="quote sm">${esc(A.summary)}</div><div class="chips">${A.areas.map(a => `<span class="tag ${tone(a.lv)}" title="${esc(a.text)}">${esc(a.i)} ${esc(a.n)}: ${esc(a.label)}</span>`).join('')}</div><a class="btn" href="${APPS.astral.url}" target="_blank" rel="noopener">Ver o dia no Astral ↗</a>${deco}</section>`;
 }
 function ringDia(d) {
   const H = degrau(d);
