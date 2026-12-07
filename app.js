@@ -819,10 +819,12 @@ function postalCard(a, b, span = 's4') {
   const next = ex.filter(e => e.date > b && e.date <= addDays(b, 30) && e.status !== 'Realizada').sort((x, y) => x.date.localeCompare(y.date)).slice(0, 3);
   const trips = (S.trips || []).filter(t => !t.deleted && t.end >= a && t.start <= addDays(b, 60));
   const y = a.slice(0, 4), goals = (S.goals || []).filter(g => String(g.year) === y);
-  const li = e => `<div class="li"><span class="dot" style="background:${e.status === 'Realizada' ? '#4f8a5f' : '#3f74b5'}"></span><span class="t"><b>${esc(e.name)}</b><small>${esc([e.category, e.place].filter(Boolean).join(' · '))}</small></span><span class="r">${esc(brDay(e.date))}${e.time ? '<br>' + esc(e.time) : ''}</span></div>`;
+  const ph = e => { const l = Array.isArray(e.photos) ? e.photos : [], v = l[+e.cover || 0] || l[0]; if (!v) return ''; const id = /^drive:/.test(v) ? driveId(v) : ''; const u = id ? '' : safeUrl(v); return id || u ? `<span class="pph"><img ${id ? `data-drive="${esc(id)}"` : `src="${esc(u)}"`} alt="" loading="lazy">${l.length > 1 ? `<i>${l.length}</i>` : ''}</span>` : ''; };
+  const li = e => `<div class="li pli">${ph(e) || `<span class="pph none">${e.category === 'Restaurantes' ? '🍽️' : '📍'}</span>`}<span class="t"><b>${esc(e.name)}</b><small>${esc([e.category, e.place].filter(Boolean).join(' · '))}</small>${e.status === 'Realizada' && e.rating ? `<small class="prate">★ ${esc(e.rating)}</small>` : ''}</span><span class="r">${esc(brDay(e.date))}${e.time ? '<br>' + esc(e.time) : ''}</span></div>`;
   let h = wk.length ? `<div class="list">${wk.map(li).join('')}</div>` : empty('Nenhuma experiência nesta semana.');
   if (next.length) h += `<div class="agday" style="margin-top:12px">Próximas</div><div class="list">${next.map(li).join('')}</div>`;
   if (trips.length) h += `<div class="agday" style="margin-top:12px">Viagens</div><div class="list">${trips.map(t => `<div class="li"><span style="font-size:18px">✈️</span><span class="t"><b>${esc(t.name)}</b><small>${esc(t.destination || '')}</small></span><span class="r">${br(t.start)}${t.end !== t.start ? '–' + br(t.end) : ''}</span></div>`).join('')}</div>`;
+  if (/data-drive=/.test(h)) setTimeout(hydratePhotos, 0);
   if (goals.length) h += `<div class="agday" style="margin-top:12px">Metas de ${y}</div>` + goals.map(g => { const n = ex.filter(e => e.status === 'Realizada' && e.category === g.category && String(e.date).startsWith(y)).length; return `<div style="margin:6px 0"><small>${esc(g.category)}: ${n} de ${g.target}</small>${bar(pct(n, g.target), '#3f74b5')}</div>`; }).join('');
   return card('postal', h, { span });
 }
