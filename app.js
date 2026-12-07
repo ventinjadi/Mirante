@@ -120,7 +120,7 @@ const LOAD = {
   pautaMedia: () => all('pauta_media', 'post_id,drive_id,thumb,created_at'),
   pixelDays: () => all('pixel_days', 'day,total,apps,received_at', q => q.gte('day', addDays(today(), -40))),
   pixelEntries: () => all('pixel_entries', 'kind,data'),
-  maratona: () => all('maratona_items', 'id,k:payload->>kind,t:payload->>title,o:payload->>original,st:payload->>status,done:payload->>completedAt,w:payload->watched,goal:payload->goal,del:payload->deleted'),
+  maratona: () => all('maratona_items', 'id,k:payload->>kind,t:payload->>title,o:payload->>original,st:payload->>status,done:payload->>completedAt,w:payload->watched,goal:payload->goal,del:payload->deleted,sid:payload->>showId,dt:payload->>date,keys:payload->episodeKeys,cnt:payload->>count,pd:payload->done,note:payload->>note,cover:payload->>cover'),
   garimpo: () => all('garimpo_items', 's:payload->>savedAt,c:payload->>category'),
   cuidado: () => all('cuidado_records', 'kind,day,data,created_at', q => q.in('kind', ['urine', 'stool', 'none']).gte('day', addDays(today(), -60))),
   camarim: () => all('camarim_entries', 'id,kind,data', q => q.in('kind', ['looks', 'acervo'])),
@@ -872,6 +872,7 @@ function viewSemana() {
   ${agendaCard(a, b, { span: 's5', picker: true })}${safe(podioCard, a, b)}
   ${safe(todoistCard, 'semana', a, b, 's12')}
   ${safe(vitrolaCard, a)}${safe(etiquetaCard)}${safe(postalCard, a, b)}
+  ${safe(maratonaPlanCard, a, b)}
   ${safe(grifoCard, a)}${prosaDivaCard(a, b)}
   ${safe(ensaioCard, a, b)}${safe(pulsoCard, a)}${safe(pautaCard, r)}
   ${safe(fichCard, r, 's8')}${sequenciaCard()}</div>`;
@@ -955,6 +956,20 @@ function pipocaCard(a, b) {
   const goal = p => { const n = st['quinzena:' + p]?.goal; return Number.isInteger(n) && n >= 0 ? n : 3; };
   const rows = qs.map(([p, e]) => { const seen = films.filter(([, s]) => s.watchedDate && s.watchedDate >= p && s.watchedDate <= e); const planned = films.filter(([, s]) => !s.watchedDate && ((Array.isArray(s.planPeriods) && s.planPeriods.includes(p)) || (s.planDate && half(s.planDate) === p))); return { p, e, g: goal(p), seen, planned }; });
   return card('pipoca', rows.map(r => `<div style="margin-bottom:12px"><small>Quinzena ${br(r.p)}–${br(r.e)}</small>${bar(pct(r.seen.length, r.g), '#283644')}<small><b>${r.seen.length} de ${r.g}</b> filmes${r.planned.length ? ' · ' + r.planned.length + ' planejado(s)' : ''}</small>${r.seen.length || r.planned.length ? `<div style="margin-top:4px">${r.seen.map(([id, s]) => `<span class="tag ok">✓ ${esc(title(id, s))}</span>`).join('')}${r.planned.map(([id, s]) => `<span class="tag">${esc(title(id, s))}</span>`).join('')}</div>` : ''}</div>`).join(''), { title: 'Pipoca · metas' });
+}
+function maratonaPlanCard(a, b, span = 's12') {
+  if (!D.maratona) return card('maratona', errOf('maratona') || empty('Carregando…'), { span, title: 'Maratona · planejamento da semana' });
+  const rows = D.maratona.filter(r => !r.del || r.del === false || r.del === 'false'), byId = Object.fromEntries(rows.map(r => [r.id, r]));
+  const plans = rows.filter(r => r.k === 'plan' && r.dt >= a && r.dt <= b && byId[r.sid]).sort((x, y) => x.dt.localeCompare(y.dt));
+  const name = r => r.t || r.o || String(r.id).replace(/^show:/, '');
+  const ep = k => { const [s, n] = String(k).split(':'); return s + '×' + String(n || '').padStart(2, '0'); };
+  const item = p => {
+    const f = byId[p.sid], keys = Array.isArray(p.keys) ? p.keys : [], seen = keys.filter(k => f.w?.[k]?.date).length, done = keys.length ? seen === keys.length : p.pd === true || p.pd === 'true', cov = safeUrl(f.cover);
+    return `<div class="mplan${done ? ' done' : ''}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📺</span>`}<span class="t"><b>${esc(name(f))}</b><small>${keys.length ? keys.map(k => `<i class="${f.w?.[k]?.date ? 'ok' : ''}">${esc(ep(k))}</i>`).join('') : esc((+p.cnt || 1) + ' episódio(s)')}</small><small class="st">${done ? '✓ assistido' : keys.length ? seen + '/' + keys.length + ' assistidos' : 'planejado'}</small></span></div>`;
+  };
+  const days = Array.from({ length: 7 }, (_, i) => addDays(a, i));
+  const body = plans.length ? `<div class="tdweek">${days.map(d => { const l = plans.filter(p => p.dt === d); return `<div class="tdday${d === today() ? ' today' : ''}"><div class="agday" style="margin:0 0 6px">${esc(brDay(d))}</div>${l.length ? l.map(item).join('') : '<div class="muted" style="font-size:12.5px">—</div>'}</div>`; }).join('')}</div>` : empty('Nenhuma sessão planejada no Maratona para esta semana.');
+  return card('maratona', body, { span, title: 'Maratona · planejamento da semana' });
 }
 function maratonaCard(a, b, span = 's4') {
   if (!D.maratona) return card('maratona', errOf('maratona') || empty('Carregando…'), { span });
