@@ -1,6 +1,6 @@
 // Mirante · network-first com cache de reserva
-const CACHE = 'mirante-shell-v25';
-const SHELL = ['./', './index.html', './app.js?v=25', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'mirante-shell-v26';
+const SHELL = ['./', './index.html', './app.js?v=26', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mirante-shell-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

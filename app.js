@@ -82,7 +82,7 @@ const APPS = {
   pipoca: app('Pipoca', 'Pipoca', 'icon.svg'), maratona: app('Maratona', 'Maratona', 'icon.svg'), garimpo: app('Garimpo', 'Garimpo', 'icon.svg?v=diamante5'),
   pinterest: { n: 'Frase do dia', url: 'https://br.pinterest.com/ventinjadi/frases/', icon: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#e7ebe1"/><path d="M14 30c0-9 6-15 11-15 6 0 9 4 9 9 0 6-4 10-8 10-2 0-4-1-4-3l-2 9" fill="none" stroke="#b85f73" stroke-width="3.2" stroke-linecap="round"/></svg>') },
   cultivo: app('Cultivo', 'Cultivo', 'icons/icon-192.png'), piao: app('Pião', 'Piao', 'icon.svg'), bolso: app('Bolso', 'Bolso', 'icon.svg'),
-  ritual: app('Ritual', 'Ritual', 'icon.svg'), cuidado: app('Cuidado', 'cuidado', 'icon.svg'), ninho: app('Ninho', 'Ninho', 'icon.svg?v=3')
+  pixel: app('Pixel', 'Pixel', 'icon.svg'), ritual: app('Ritual', 'Ritual', 'icon.svg'), cuidado: app('Cuidado', 'cuidado', 'icon.svg'), ninho: app('Ninho', 'Ninho', 'icon.svg?v=3')
 };
 
 /* ---------- estado ---------- */
@@ -118,6 +118,8 @@ const LOAD = {
   ensaio: () => all('ensaio_items', 'id,payload'), grifo: () => all('grifo_items', 'id,payload'),
   pipoca: () => all('pipoca_items', 'id,payload'),
   pautaMedia: () => all('pauta_media', 'post_id,drive_id,thumb,created_at'),
+  pixelDays: () => all('pixel_days', 'day,total,apps,received_at', q => q.gte('day', addDays(today(), -40))),
+  pixelEntries: () => all('pixel_entries', 'kind,data'),
   maratona: () => all('maratona_items', 'id,k:payload->>kind,t:payload->>title,o:payload->>original,st:payload->>status,done:payload->>completedAt,w:payload->watched,goal:payload->goal,del:payload->deleted'),
   garimpo: () => all('garimpo_items', 's:payload->>savedAt,c:payload->>category'),
   camarim: () => all('camarim_entries', 'id,kind,data', q => q.in('kind', ['looks', 'acervo'])),
@@ -596,19 +598,42 @@ function hydratePhotos() {
 const driveId = v => String(v || '').replace(/^drive:/, '');
 const PAUTA_CH = { ig_story: ['Stories', '#c2577a'], ig_feed: ['Feed', '#8a5bb0'], li: ['LinkedIn', '#2f6f9f'], x: ['X', '#2b2b2b'] };
 function lastPostCard(d, span = 's4') {
-  const P = D.pauta; if (!P) return card('pauta', errOf('pauta') || empty('Carregando…'), { span, title: 'Última postagem' });
-  const done = (P.posts || []).filter(p => p.status === 'publicado' && p.date && p.date <= d).sort((a, b) => b.date.localeCompare(a.date) || String(b.created || '').localeCompare(String(a.created || '')));
-  const p = done[0];
-  if (!p) return card('pauta', empty('Nenhum post publicado registrado no Pauta.'), { span, title: 'Última postagem' });
-  const media = (D.pautaMedia || []).filter(m => m.post_id === p.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-  const m = media[0], thumb = m?.thumb && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(m.thumb) ? m.thumb : '';
-  const img = m ? `<div class="lookph postph">${m.drive_id && /^[A-Za-z0-9_-]+$/.test(m.drive_id) ? `<img data-drive="${esc(m.drive_id)}" alt=""${thumb ? ` src="${thumb}"` : ''}>` : `<img src="${thumb}" alt="">`}<span class="lookempty">📷</span>${media.length > 1 ? `<span class="pinlabel" style="left:auto;right:10px;top:10px">+${media.length - 1}</span>` : ''}</div>` : '';
-  const ago = diffDays(d, p.date), when = ago === 0 ? 'hoje' : ago === 1 ? 'ontem' : 'há ' + ago + ' dias';
-  const title = p.title || (p.text ? p.text.split('\n')[0].slice(0, 80) : '') || 'Post';
-  const text = p.text && p.text.split('\n')[0].slice(0, 80) !== title ? p.text : (p.text || '').split('\n').slice(1).join(' ');
-  setTimeout(hydratePhotos, 0);
-  return card('pauta', `${img}<div style="margin-top:${img ? 10 : 0}px">${(p.channels || []).map(c => `<span class="tag" style="background:${(PAUTA_CH[c] || ['', '#7d3a2a'])[1]}1f;color:${(PAUTA_CH[c] || ['', '#7d3a2a'])[1]}">${esc((PAUTA_CH[c] || [c])[0])}</span>`).join('')}<span class="tag">${esc(when)} · ${br(p.date)}</span></div><b style="display:block;font-size:16px;margin-top:6px">${esc(title)}</b>${text ? `<p class="clamp3" style="margin:4px 0 0;font-size:13.5px;color:#6d5650">${esc(text)}</p>` : ''}${(p.tags || []).length ? `<div style="margin-top:6px">${p.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>` : ''}${safeUrl(p.link) ? `<a class="btn" style="background:var(--sage2)" href="${esc(safeUrl(p.link))}" target="_blank" rel="noopener">Ver post ↗</a>` : ''}`, { span, title: 'Última postagem' });
+  const P = D.pauta;
+  let post = '';
+  if (!P) post = errOf('pauta') || empty('Carregando…');
+  else {
+    const p = (P.posts || []).filter(p => p.status === 'publicado' && p.date && p.date <= d).sort((a, b) => b.date.localeCompare(a.date) || String(b.created || '').localeCompare(String(a.created || '')))[0];
+    if (!p) post = empty('Nenhum post publicado registrado no Pauta.');
+    else {
+      const media = (D.pautaMedia || []).filter(m => m.post_id === p.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+      const m = media[0], thumb = m?.thumb && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(m.thumb) ? m.thumb : '';
+      const ch = (p.channels || [])[0], CHN = PAUTA_CH[ch] || ['Post', '#7d3a2a'];
+      const ago = diffDays(d, p.date), when = ago === 0 ? 'hoje' : ago === 1 ? 'ontem' : 'há ' + ago + ' dias';
+      const title = p.title || (p.text ? p.text.split('\n')[0].slice(0, 80) : '') || 'Post';
+      const text = p.text && p.text.split('\n')[0].slice(0, 80) !== title ? p.text : (p.text || '').split('\n').slice(1).join(' ');
+      const shot = m ? (m.drive_id && /^[A-Za-z0-9_-]+$/.test(m.drive_id) ? `<img data-drive="${esc(m.drive_id)}" alt=""${thumb ? ` src="${thumb}"` : ''}>` : `<img src="${thumb}" alt="">`) : `<div class="phtext">${esc(text || title)}</div>`;
+      const href = safeUrl(p.link) || APPS.pauta.url;
+      post = `<a class="phone" href="${esc(href)}" target="_blank" rel="noopener"><span class="notch"></span><div class="screen">${shot}<div class="phtop"><span class="ava" style="background:${CHN[1]}"></span><b>${esc(CHN[0])}</b><small>${esc(when)}</small></div>${media.length > 1 ? `<div class="phbars">${media.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}<div class="phcap"><b>${esc(title)}</b>${text && m ? `<small>${esc(text.slice(0, 90))}</small>` : ''}</div></div></a>
+      <div style="text-align:center;margin-top:8px">${(p.channels || []).map(c => `<span class="tag" style="background:${(PAUTA_CH[c] || ['', '#7d3a2a'])[1]}1f;color:${(PAUTA_CH[c] || ['', '#7d3a2a'])[1]}">${esc((PAUTA_CH[c] || [c])[0])}</span>`).join('')}<span class="tag">${br(p.date)}</span>${(p.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>`;
+      setTimeout(hydratePhotos, 0);
+    }
+  }
+  return card('pauta', post + pixelHtml(d), { span, title: 'Última postagem' });
 }
+function pixelHtml(d) {
+  const A = APPS.pixel, head = `<a class="hd sub" href="${A.url}" target="_blank" rel="noopener"><img src="${esc(A.icon)}" alt=""><b>Pixel · tempo de tela</b><span class="go">Abrir ↗</span></a>`;
+  if (!D.pixelDays) return head + (errOf('pixelDays') || empty('Carregando…'));
+  const rows = D.pixelDays.filter(x => x.day === d);
+  if (!rows.length) return head + empty(d === today() ? 'O celular ainda não enviou o tempo de tela de hoje.' : 'Sem tempo de tela neste dia.');
+  const ent = D.pixelEntries || [], games = new Map(ent.filter(e => e.kind === 'game').map(e => [e.data?.package, e.data?.name])), goals = new Map(ent.filter(e => e.kind === 'goal').map(e => [e.data?.package, Number(e.data?.minutes)]));
+  const m = new Map(); rows.forEach(r => (r.apps || []).forEach(x => { const o = m.get(x.package) || { pkg: x.package, name: x.name, min: 0 }; o.min += Number(x.minutes) || 0; m.set(x.package, o); }));
+  const apps = [...m.values()].sort((a, b) => b.min - a.min), total = sum(rows.map(r => r.total)), gaming = sum(apps.filter(a => games.has(a.pkg)).map(a => a.min));
+  const nice = a => games.get(a.pkg) || String(a.name || a.pkg).replace(/^\w/, c => c.toUpperCase());
+  const max = apps[0]?.min || 1, last = rows.map(r => r.received_at).sort().at(-1);
+  const wk = D.pixelDays.filter(x => x.day > addDays(d, -7) && x.day <= d), avg = wk.length ? sum(wk.map(x => x.total)) / new Set(wk.map(x => x.day)).size : null;
+  return head + `<div class="kv" style="margin-top:0"><div><small>Hoje</small><b>${hm(total)}</b></div><div><small>Jogos</small><b>${hm(gaming)}</b></div>${avg != null ? `<div><small>Média 7 dias</small><b>${hm(avg)}</b></div>` : ''}</div><div style="margin-top:8px">${apps.slice(0, 5).map(a => { const g = goals.get(a.pkg), over = g && a.min > g; return `<div class="pxrow"><span>${esc(nice(a))}${g ? ` <small class="muted">/ ${hm(g)}</small>` : ''}</span><b style="${over ? 'color:var(--roseI)' : ''}">${hm(a.min)}</b></div>${bar(a.min / max * 100, over ? 'var(--roseI)' : games.has(a.pkg) ? '#8463c4' : undefined)}`; }).join('')}</div>${last ? `<small class="muted">Enviado pelo celular às ${timeOf(last)}</small>` : ''}`;
+}
+
 function camarimCard(d) {
   if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'));
   const byId = Object.fromEntries(D.camarim.map(r => [r.id, r.data || {}]));
