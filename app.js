@@ -691,12 +691,13 @@ function estanteCard(d, span = 's4') {
 function viewDia() {
   const d = ref;
   return `<div class="grid">${safe(heroDia, d)}${safe(pinCard, d, true)}${safe(tilesDia, d)}${safe(mareCard, d)}
-  ${safe(bolsoCard_, d, 's8')}${quickDia()}
-  ${safe(acervoCard, d, 's8')}${safe(lastPostCard, d, 's4 tall')}${agendaCard(d, d)}${safe(camarimCard, d)}
+  ${agendaCard(d, d)}${safe(todoistCard, 'dia', d, d, 's4')}${quickDia()}
+  ${safe(bolsoCard_, d, 's8')}${safe(lastPostCard, d, 's4 tall')}${safe(acervoCard, d, 's8')}
   ${safe(ringDia, d)}${safe(leituraTile, d)}${safe(estudoTile, d)}
-  ${safe(menuCard, d, 's4')}${safe(degrauCard, d)}${safe(ritmoCard, d)}
-  ${safe(fichTasksCard, d, 's4')}${safe(todoistCard, 'dia', d, d, 's4')}${safe(estanteCard, d, 's4')}</div>`;
+  ${safe(camarimCard, d)}${safe(menuCard, d, 's4')}${safe(degrauCard, d)}
+  ${safe(ritmoCard, d)}${safe(fichTasksCard, d, 's4')}${safe(estanteCard, d, 's4')}</div>`;
 }
+
 
 
 
