@@ -929,8 +929,8 @@ function pautaStatus(r) {
   });
 }
 const STEPS_GOAL = 8000;
-function ringSemana(a, b) {
-  const days = Array.from({ length: 7 }, (_, i) => addDays(a, i)), t0 = today();
+function ringSemana(a, b, month = false, span = 's4') {
+  const days = month ? (() => { const o = []; for (let d = a; d <= b; d = addDays(d, 1)) o.push(d); return o; })() : Array.from({ length: 7 }, (_, i) => addDays(a, i)), t0 = today();
   const sleepGoal = (D.degrau?.habits || []).find(h => h.source === 'pausa-sono' && !h.archived)?.target || 330;
   const waterHabit = (D.degrau?.habits || []).find(h => h.source === 'gota-agua' && !h.archived)?.target || 0;
   const rows = [
@@ -942,8 +942,9 @@ function ringSemana(a, b) {
   const body = rows.map(([e, n, c, f]) => {
     let ok = 0;
     const dots = days.map(d => { if (d > t0) return `<i class="fut" title="${esc(brDay(d))}"></i>`; let v = null; try { v = f(d); } catch { } if (v != null && v >= 1) ok++; const cls = v == null ? 'nd' : v >= 1 ? 'ok' : v >= .6 ? 'half' : 'low'; return `<i class="${cls}" title="${esc(brDay(d))}${v == null ? ' · sem registro' : n === 'Déficit' ? (v >= 1 ? ' · em déficit' : ' · sem déficit') : ' · ' + Math.round(v * 100) + '%'}"></i>`; }).join('');
-    return `<div class="wd-row" style="--c:${c}"><span class="wd-l">${e} ${n}</span><span class="wd-dots">${dots}</span><span class="wd-n">${ok}/${Math.min(7, days.filter(d => d <= t0).length)}</span></div>`;
+    return `<div class="wd-row" style="--c:${c}"><span class="wd-l">${e} ${n}</span><span class="wd-dots">${dots}</span><span class="wd-n">${ok}/${days.filter(d => d <= t0).length}</span></div>`;
   }).join('');
+  if (month) return `<section class="card ${span} wdm"><h2 style="margin-bottom:10px">Metas do mês</h2>${body}<p class="muted" style="font-size:11px;margin:8px 0 0">Cada bolinha é um dia do mês · cheia = bateu a meta</p></section>`;
   return `<section class="card s4"><h2 style="margin-bottom:10px">Metas da semana</h2><div class="wd-row wd-head"><span class="wd-l"></span><span class="wd-dots">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((x, i) => `<b class="${days[i] === t0 ? 'today' : ''}">${x}</b>`).join('')}</span><span class="wd-n"></span></div>${body}<p class="muted" style="font-size:11px;margin:8px 0 0">Sono ${hm(sleepGoal)} · passos ${fmt(STEPS_GOAL)} · água da meta do Gota · déficit pelo Pulso</p></section>`;
 }
 function podioCard(a, b, span = 's7') {
@@ -1161,7 +1162,7 @@ function piaoCard(period, span = 's7') {
   if (!G.length) return card('piao', empty('Nenhuma meta do Pião para este período.'), { span, title: 'Pião · metas' });
   return card('piao', `<div class="list">${G.map(x => { const ok = x.p >= 100, behind = x.exp != null && x.p != null && x.p + 0.5 < x.exp; return `<div class="li"><span class="dot" style="background:${esc(x.area?.color || '#d63b3b')}"></span><span class="t"><b>${esc(x.g.title)}</b>${bar(x.p ?? 0, x.area?.color)}<small>${esc(x.area?.name || '')}${x.g.link ? ' · ' + (x.v == null ? 'lendo…' : piaoFmt(x.g.link, x.v) + ' de ' + piaoFmt(x.g.link, x.g.link.target)) : ' · ' + Math.round(x.p) + '%'}${x.exp != null && !ok ? ' · esperado até hoje: ' + Math.round(x.exp) + '%' : ''}</small></span><span class="r">${ok ? '<span class="tag ok">meta batida</span>' : behind ? '<span class="tag warn">abaixo do ritmo</span>' : x.exp != null ? '<span class="tag ok">no ritmo</span>' : ''}</span></div>`; }).join('')}</div>`, { span, title: 'Pião · metas' });
 }
-function heroLongo(v, a, b) {
+function heroLongo(v, a, b, span = 's8') {
   const t = today(), period = piaoKey(v, ref), G = piaoGoals(period) || [];
   const left = t >= a && t <= b ? diffDays(b, t) : null, past = t > b;
   const ok = G.filter(x => x.p >= 100 || (x.exp != null && x.p != null && x.p + 0.5 >= x.exp)).length;
@@ -1171,7 +1172,7 @@ function heroLongo(v, a, b) {
   const R = 46, C = 2 * Math.PI * R, unit = { mes: 'do mês', trimestre: 'do trimestre', semestre: 'do semestre', ano: 'do ano' }[v];
   const cd = `<div class="moonbox cdbox" title="${gone} de ${tot} dias ${unit} já passaram"><svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="${R}" fill="#fff8" stroke="#fbe1dc" stroke-width="10"/><circle cx="56" cy="56" r="${R}" fill="none" stroke="#d63b3b" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}" transform="rotate(-90 56 56)"/><text x="56" y="58" text-anchor="middle" font-size="30" font-weight="700" fill="#3b2220">${left != null ? left : past ? '✓' : tot}</text><text x="56" y="76" text-anchor="middle" font-size="11" fill="#9a3a2e">${left != null ? (left === 1 ? 'dia' : 'dias') : past ? 'fechado' : 'dias'}</text></svg><small>${left != null ? 'para fechar ' + words : past ? words + ' acabou' : 'ainda vai começar'}</small></div>`;
   const q2 = left != null ? Math.round(frac * 100) + '% ' + unit + ' já passou.' : past ? 'Um olhar para trás: como foi ' + words + '.' : 'Planejando ' + words + ' que vem.';
-  return `<section class="card hero s8 withmoon">${cd}<div class="eyebrow">${esc(rangeLabel(v, ref))}</div><div class="quote">${esc(q2)}</div><div class="meta">${G.length ? ok + ' de ' + G.length + ' metas do Pião em dia ou concluídas.' : 'Nenhuma meta do Pião para este período.'}</div><a class="btn" href="${APPS.piao.url}" target="_blank" rel="noopener">Abrir o Pião ↗</a>${deco}</section>`;
+  return `<section class="card hero ${span} withmoon${span === 's4' ? ' herosm' : ''}">${cd}<div class="eyebrow">${esc(rangeLabel(v, ref))}</div><div class="quote">${esc(q2)}</div><div class="meta">${G.length ? ok + ' de ' + G.length + ' metas do Pião em dia ou concluídas.' : 'Nenhuma meta do Pião para este período.'}</div><a class="btn" href="${APPS.piao.url}" target="_blank" rel="noopener">Abrir o Pião ↗</a>${deco}</section>`;
 }
 function ringLongo(v) {
   const G = piaoGoals(piaoKey(v, ref)) || [], ps = G.map(x => x.p).filter(p => p != null);
@@ -1529,7 +1530,7 @@ function astralMonthCard(a, b, span = 's4 astrow') {
 }
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
-  return `<div class="grid">${safe(heroLongo, 'mes', a, b)}${safe(piaoCard, piaoKey('mes', ref), 's4')}
+  return `<div class="grid">${safe(heroLongo, 'mes', a, b, 's4')}${safe(piaoCard, piaoKey('mes', ref), 's4')}${safe(ringSemana, a, b, true, 's4')}
   ${safe(todoistCard, 'mes', a, b, 's12')}
   ${safe(pipocaMonthCard, a, b, 's3 mrowm')}${safe(maratonaMonthCard, a, b, 's3 mrowm')}${podCard('prosa', a, b, true, 's3 mrowm')}${podCard('diva', a, b, true, 's3 mrowm')}
   ${safe(estanteMonthCard, a, b, 's4 mrowm')}${safe(vitrolaMonthCard, a, b, 's4 mrowm')}${safe(ensaioMonthCard, a, b, 's4 mrowm')}
