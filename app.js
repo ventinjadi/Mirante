@@ -890,6 +890,7 @@ function heroPool(a) {
 function heroSemana(a, b) {
   const P = heroPool(a), all = P.list, pick = D.mirante?.quoteWeek?.[a];
   const q = all.find(x => (x.id || x._id) === pick) || all[seeded(a, all.length)];
+  if (q && pick !== (q.id || q._id) && a <= today()) pickRemember('quoteWeek', a, q.id || q._id);
   if (!q) return `<section class="card hero s8"><div class="eyebrow">Semana de ${br(a)} a ${br(b)}</div><div class="quote">Uma semana de cada vez.</div><div class="meta">Marque frases no Grifo para vê-las aqui.</div>${deco}</section>`;
   const swap = all.length > 1 ? `<button class="btn" style="background:#fff9;margin-left:8px" data-act="quote-swap" data-week="${a}" data-cur="${esc(q.id || q._id)}"${quoteBusy ? ' disabled' : ''}>↻ Trocar frase</button>` : '';
   return `<section class="card hero s8"><div class="eyebrow">Grifo · ${P.last ? 'frase da semana passada' + (all.length > 1 ? ' · ' + all.length + ' marcadas' : '') : 'nenhuma frase na semana passada · uma das suas frases'}</div><div class="quote${q.text.length > 140 ? ' sm' : ''}">“${esc(q.text)}”</div><div class="meta">${esc([q.author, q.title].filter(Boolean).join(' · '))}${q.marked ? ' · ' + esc(br(q.marked)) : ''}</div><div style="display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:1"><a class="btn" href="${APPS.grifo.url}" target="_blank" rel="noopener">Abrir o Grifo ↗</a>${swap}</div>${deco}</section>`;
@@ -956,6 +957,7 @@ function vitrolaCard(a) {
   if (!D.discos) return card('vitrola', errOf('discos') || empty('Carregando…'));
   const list = D.discos; if (!list.length) return card('vitrola', empty('Nenhum disco na lista “quero ouvir”.'));
   const pick = D.mirante?.vitWeek?.[a], x = list.find(d => d.id === pick) || list[seeded('vitrola' + a, list.length)], cover = safeUrl(x.itunes_cover_url) || safeUrl(x.cover_url), link = safeUrl(x.listening_url) || safeUrl(x.spotify_url) || safeUrl(x.youtube_url) || APPS.vitrola.url;
+  if (x && pick !== x.id && a <= today()) pickRemember('vitWeek', a, x.id);
   return card('vitrola', `<a class="cover" href="${esc(link)}" target="_blank" rel="noopener">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : '<img alt="">'}<span><small>Sugestão da semana</small><b style="display:block;font-size:17px;margin:2px 0">${esc(x.title)}</b><span style="display:block">${esc(x.artist || '')}${x.release_year ? ' · ' + x.release_year : ''}</span><span class="btn" style="display:flex;background:var(--sage2);margin-top:12px">▶ Ouvir</span></span></a><div class="setrow" style="margin-top:10px;justify-content:space-between"><span class="muted" style="font-size:12.5px">Sorteado entre ${list.length} discos que você quer ouvir.</span>${list.length > 1 ? `<button class="pinswap" style="position:static;box-shadow:none;background:var(--sage3)" data-act="vit-swap" data-week="${a}" data-cur="${esc(x.id)}"${vitBusy ? ' disabled' : ''}>↻ Trocar</button>` : ''}</div>`, { title: 'Vitrola' });
 }
 async function vitSwap(week, cur) {
@@ -1340,10 +1342,29 @@ function pinCard(d, top) {
   const board = M.pinsBoard || 'ventinjadi/frases', href = 'https://br.pinterest.com/' + board + '/';
   if (!pins.length) return card('pinterest', E.pins ? `<div class="err">${esc(E.pins)}</div>` : empty(pinsBusy || !D.mirante ? 'Buscando as imagens do Pinterest…' : 'Nenhuma imagem encontrada na pasta.'), { href });
   const p = pins.find(x => x.key === M.pinDay?.[d]) || pins[seeded('pin' + d, pins.length)], ed = pinEdit?.key === p.key ? pinEdit : null;
+  if (M.pinDay?.[d] !== p.key && d <= today()) pinRemember(d, p.key);
   const pos = ed || M.pinPos?.[p.key] || { x: 50, y: 50 };
   return `<div class="card s4 pinfull${ed ? ' editing' : ''}" data-pin="${esc(p.key)}" data-href="${esc(safeUrl(p.link) || href)}" title="${ed ? '' : 'Toque para abrir · dois toques para ajustar a posição'}"><img src="${esc(p.img)}" alt="Frase do dia, da pasta Frases do Pinterest" loading="lazy" draggable="false" style="object-position:${+pos.x}% ${+pos.y}%"><span class="pinlabel">Frase do dia ${ed ? '· arraste a imagem' : '↗'}</span>${ed || pins.length < 2 ? '' : `<button class="pinswap" data-act="pin-swap" data-day="${d}" data-cur="${esc(p.key)}" title="Trocar a imagem de hoje"${pinSwapBusy ? ' disabled' : ''}>↻ Trocar</button>`}${ed ? `<div class="pinbar"><button data-act="pin-reset">Centralizar</button><button data-act="pin-cancel">Cancelar</button><button class="primary" data-act="pin-save">Salvar</button></div>` : ''}</div>`;
 }
-let pinSwapBusy = false;
+let pinSwapBusy = false, pickMemo = {}, pickMemoT = null;
+// guarda o que apareceu em cada dia/semana (imagem, frase, disco), para não mudar quando entram itens novos
+function pickRemember(field, k, val) {
+  if (!user || !val || pickMemo[field + '|' + k] === val) return; pickMemo[field + '|' + k] = val;
+  clearTimeout(pickMemoT);
+  pickMemoT = setTimeout(async () => {
+    const add = pickMemo; pickMemo = {};
+    const q = await sb.from('mirante_state').select('data').eq('user_id', user.id).maybeSingle();
+    if (q.error) return;
+    const cur = q.data?.data || {}, upd = {}; let changed = false;
+    for (const [fk, v] of Object.entries(add)) { const [f, k] = fk.split('|'); upd[f] ||= { ...(cur[f] || {}) }; if (!upd[f][k]) { upd[f][k] = v; changed = true; } }
+    if (!changed) return;
+    for (const f of Object.keys(upd)) upd[f] = Object.fromEntries(Object.entries(upd[f]).filter(([k]) => k >= addDays(today(), -120)));
+    const data = { ...cur, ...upd };
+    const { error } = await sb.from('mirante_state').upsert({ user_id: user.id, data, updated_at: new Date().toISOString() });
+    if (!error) { D.mirante = { ...(D.mirante || {}), ...upd }; writeCache(); }
+  }, 1500);
+}
+const pinRemember = (d, key) => pickRemember('pinDay', d, key);
 async function swapPin(d, cur) {
   const pins = (D.mirante?.pins || []).filter(p => safeUrl(p.img) && p.key !== cur);
   if (!pins.length || pinSwapBusy) return;
