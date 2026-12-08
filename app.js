@@ -1319,6 +1319,39 @@ function garimpoCard(a, b) {
   const grid = shown.length ? `<div class="gargrid">${shown.slice(0, lim).map(x => { const img = safeUrl(x.th), href = safeUrl(x.u) || APPS.garimpo.url, cap = x.t || x.au || (x.tx || '').slice(0, 60); return `<a class="garit" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(catOf(x) + (cap ? ' · ' + cap : ''))}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="gartxt">${esc((x.tx || x.t || 'Salvo').slice(0, 90))}</span>`}<span class="garcat">${esc(catOf(x))}</span></a>`; }).join('')}</div>${shown.length > lim ? `<button class="ghost" data-act="gar-more" style="color:var(--sage);padding:8px 0">Ver todos os ${shown.length}</button>` : ''}` : empty('Nada salvo neste período.');
   return card('garimpo', chips + grid, { span: 's8', title: 'Garimpo · salvos do mês' });
 }
+/* Roda da vida (Pião): a última revisão feita antes do trimestre começar */
+function rodaSvg(areas, scores, prev) {
+  const C = 200, CY = 175, R = 120, n = areas.length; if (!n) return ''; const step = 2 * Math.PI / n, pt = (r, a) => [C + r * Math.cos(a), CY + r * Math.sin(a)].map(v => v.toFixed(1));
+  const wedge = (r, a0, a1) => { if (r <= 0) return ''; const [x0, y0] = pt(r, a0), [x1, y1] = pt(r, a1); return `M${C} ${CY}L${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}Z`; };
+  let s = '<svg class="roda" viewBox="-30 -5 460 360" role="img" aria-label="Roda da vida">';
+  areas.forEach((a, i) => { const a0 = -Math.PI / 2 + i * step; s += `<path d="${wedge(R, a0, a0 + step)}" fill="${esc(a.color)}" opacity=".14"/>`; });
+  for (let k = 1; k <= 10; k++) s += `<circle cx="${C}" cy="${CY}" r="${R * k / 10}" fill="none" stroke="${k % 5 ? '#3b222018' : '#3b222040'}" stroke-width="${k === 10 ? 1.4 : .7}"/>`;
+  areas.forEach((a, i) => {
+    const a0 = -Math.PI / 2 + i * step, a1 = a0 + step, v = scores[a.id];
+    if (typeof v === 'number') s += `<path d="${wedge(R * v / 10, a0, a1)}" fill="${esc(a.color)}" opacity=".9" stroke="#fff" stroke-width="1.5"/>`;
+    const [lx, ly] = pt(R, a0); s += `<line x1="${C}" y1="${CY}" x2="${lx}" y2="${ly}" stroke="#fff" stroke-width="2"/>`;
+    const p = prev?.[a.id]; if (typeof p === 'number' && p > 0) { const [x0, y0] = pt(R * p / 10, a0), [x1, y1] = pt(R * p / 10, a1); s += `<path d="M${x0} ${y0}A${R * p / 10} ${R * p / 10} 0 0 1 ${x1} ${y1}" fill="none" stroke="#3b2220" stroke-width="1.6" stroke-dasharray="4 4"/>`; }
+    const mid = a0 + step / 2, [tx, ty] = pt(R + 14, mid), cos = Math.cos(mid), anchor = Math.abs(cos) < .25 ? 'middle' : cos > 0 ? 'start' : 'end', dy = Math.sin(mid) < -.5 ? -4 : Math.sin(mid) > .5 ? 10 : 4;
+    s += `<text x="${tx}" y="${(+ty + dy).toFixed(1)}" text-anchor="${anchor}" font-size="11" fill="#3b2220">${esc(a.name.length > 16 ? a.name.slice(0, 15) + '…' : a.name)}${typeof v === 'number' ? `<tspan font-weight="700" dx="4">${v}</tspan>` : ''}</text>`;
+  });
+  return s + '</svg>';
+}
+function rodaCard(a, b, span = 's12') {
+  const S = D.piao, T = 'Pião · roda da vida'; if (!S) return card('piao', errOf('piao') || empty('Carregando…'), { span, title: T });
+  const qOf = d => d.slice(0, 4) + '-T' + (Math.floor((+d.slice(5, 7) - 1) / 3) + 1), q = qOf(a);
+  const revs = [...(S.reviews || [])].filter(r => r && r.q && r.scores).sort((x, y) => x.q < y.q ? -1 : 1);
+  let r = [...revs].reverse().find(x => x.q < q), own = false;
+  if (!r) { r = revs.find(x => x.q === q); own = !!r; }
+  if (!r) return card('piao', empty('Ainda não há revisão da roda da vida no Pião antes deste trimestre.'), { span, title: T });
+  const prev = [...revs].reverse().find(x => x.q < r.q);
+  const areas = (S.areas || []).filter(x => !x.off), imp = id => r.importance?.[id] ?? 3;
+  let w = 0, t = 0; areas.forEach(x => { const v = r.scores[x.id]; if (typeof v !== 'number') return; const i = r.importance ? imp(x.id) : 1; w += i; t += i * v; });
+  const avg = w ? t / w : null, qLab = x => +x.slice(-1) + 'º trimestre ' + x.slice(0, 4);
+  const sorted = areas.filter(x => typeof r.scores[x.id] === 'number').sort((x, y) => r.scores[y.id] - r.scores[x.id]);
+  const list = sorted.map(x => { const v = r.scores[x.id], pv = prev?.scores?.[x.id], dd = typeof pv === 'number' ? v - pv : null; return `<div class="rd-row"><span class="dot" style="background:${esc(x.color)}"></span><span class="rd-n">${esc(x.name)}${r.notes?.[x.id] ? `<small>${esc(r.notes[x.id])}</small>` : ''}</span><b>${v}</b><i class="${dd > 0 ? 'up' : dd < 0 ? 'down' : ''}">${dd == null || dd === 0 ? '' : (dd > 0 ? '+' : '') + dd}</i></div>`; }).join('');
+  const head = `<div class="rd-head"><div><small>${own ? 'Revisão deste trimestre (não há uma anterior)' : 'Ponto de partida: revisão do ' + esc(qLab(r.q))}${r.date ? ' · feita em ' + esc(br(r.date)) : ''}</small><b>${avg != null ? avg.toFixed(1).replace('.', ',') : '—'}</b><span>${r.importance ? 'média pelo que importa' : 'de média'}</span></div>${prev ? `<small class="muted">tracejado: ${esc(qLab(prev.q))}</small>` : ''}</div>`;
+  return card('piao', `<div class="rd">${head}<div class="rd-body"><div class="rd-wheel">${rodaSvg(areas, r.scores, prev?.scores)}</div><div class="rd-list">${list}</div></div></div>`, { span, title: T });
+}
 function cultivoCard(a, b) {
   const S = D.cultivo; if (!S) return card('cultivo', errOf('cultivo') || empty('Carregando…'), { span: 's12' });
   const t = today(), ps = (S.promises || []).filter(p => p.start <= b && p.end >= a).sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
@@ -1486,7 +1519,7 @@ function viewMes() {
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
   let extra = '';
-  if (v === 'trimestre') extra = safe(cultivoCard, a, b);
+  if (v === 'trimestre') extra = safe(rodaCard, a, b) + safe(cultivoCard, a, b);
   if (v === 'ano') extra = safe(maratonaCard, a, b) + safe(postalCard, a, b) + safe(acervoAno);
   return `<div class="grid">${safe(heroLongo, v, a, b)}${safe(piaoCard, piaoKey(v, ref), 's4')}
   ${safe(todoistCard, v, a, b, 's12')}${extra}</div>`;
