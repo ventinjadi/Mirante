@@ -890,6 +890,14 @@ function heroPool(a) {
   const last = grifoQuotes(addDays(a, -7), addDays(a, -1));
   return last.length ? { list: last, last: true } : { list: rowsP(D.grifo).filter(q => q.text).sort((x, y) => String(y.marked || '').localeCompare(String(x.marked || ''))), last: false };
 }
+function monthPool(a) {
+  const pm = addDays(a, -1).slice(0, 7), last = grifoQuotes(pm + '-01', addDays(a, -1));
+  return last.length ? { list: last, last: true } : { list: rowsP(D.grifo).filter(q => q.text).sort((x, y) => String(y.marked || '').localeCompare(String(x.marked || ''))), last: false };
+}
+function moonsOfMonth(a, b) {
+  const C = window.AstralCalc; if (!C?.moonQuarters) { if (D.astral?.profile !== undefined) loadAstral(); return null; }
+  try { return C.moonQuarters(new Date(pd(a).getFullYear(), pd(a).getMonth(), 1), new Date(pd(b).getFullYear(), pd(b).getMonth(), pd(b).getDate() + 1)); } catch { return null; }
+}
 function heroSemana(a, b) {
   const P = heroPool(a), all = P.list, pick = D.mirante?.quoteWeek?.[a];
   const q = all.find(x => (x.id || x._id) === pick) || all[seeded(a, all.length)];
@@ -898,11 +906,11 @@ function heroSemana(a, b) {
   const swap = all.length > 1 ? `<button class="btn" style="background:#fff9;margin-left:8px" data-act="quote-swap" data-week="${a}" data-cur="${esc(q.id || q._id)}"${quoteBusy ? ' disabled' : ''}>↻ Trocar frase</button>` : '';
   return `<section class="card hero s8"><div class="eyebrow">Grifo · ${P.last ? 'frase da semana passada' + (all.length > 1 ? ' · ' + all.length + ' marcadas' : '') : 'nenhuma frase na semana passada · uma das suas frases'}</div><div class="quote${q.text.length > 140 ? ' sm' : ''}">“${esc(q.text)}”</div><div class="meta">${esc([q.author, q.title].filter(Boolean).join(' · '))}${q.marked ? ' · ' + esc(br(q.marked)) : ''}</div><div style="display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:1"><a class="btn" href="${APPS.grifo.url}" target="_blank" rel="noopener">Abrir o Grifo ↗</a>${swap}</div>${deco}</section>`;
 }
-async function quoteSwap(week, cur) {
-  const list = heroPool(week).list.filter(q => (q.id || q._id) !== cur); if (!list.length || quoteBusy) return;
+async function quoteSwap(week, cur, field = 'quoteWeek') {
+  const list = (field === 'quoteMonth' ? monthPool(week) : heroPool(week)).list.filter(q => (q.id || q._id) !== cur); if (!list.length || quoteBusy) return;
   const pick = list[Math.floor(Math.random() * list.length)], prev = D.mirante;
-  const weeks = Object.fromEntries(Object.entries({ ...(D.mirante?.quoteWeek || {}), [week]: pick.id || pick._id }).filter(([k]) => k >= addDays(today(), -120)));
-  const data = { ...(D.mirante || {}), quoteWeek: weeks };
+  const weeks = Object.fromEntries(Object.entries({ ...(D.mirante?.[field] || {}), [week]: pick.id || pick._id }).filter(([k]) => k >= addDays(today(), -400)));
+  const data = { ...(D.mirante || {}), [field]: weeks };
   quoteBusy = true; D.mirante = data; render();
   const { error } = await sb.from('mirante_state').upsert({ user_id: user.id, data, updated_at: new Date().toISOString() });
   quoteBusy = false;
@@ -1172,6 +1180,14 @@ function heroLongo(v, a, b, span = 's8') {
   const R = 46, C = 2 * Math.PI * R, unit = { mes: 'do mês', trimestre: 'do trimestre', semestre: 'do semestre', ano: 'do ano' }[v];
   const cd = `<div class="moonbox cdbox" title="${gone} de ${tot} dias ${unit} já passaram"><svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="${R}" fill="#fff8" stroke="#fbe1dc" stroke-width="10"/><circle cx="56" cy="56" r="${R}" fill="none" stroke="#d63b3b" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}" transform="rotate(-90 56 56)"/><text x="56" y="58" text-anchor="middle" font-size="30" font-weight="700" fill="#3b2220">${left != null ? left : past ? '✓' : tot}</text><text x="56" y="76" text-anchor="middle" font-size="11" fill="#9a3a2e">${left != null ? (left === 1 ? 'dia' : 'dias') : past ? 'fechado' : 'dias'}</text></svg><small>${left != null ? 'para fechar ' + words : past ? words + ' acabou' : 'ainda vai começar'}</small></div>`;
   const q2 = left != null ? Math.round(frac * 100) + '% ' + unit + ' já passou.' : past ? 'Um olhar para trás: como foi ' + words + '.' : 'Planejando ' + words + ' que vem.';
+  if (v === 'mes') {
+    const P = monthPool(a), all = P.list, pick = D.mirante?.quoteMonth?.[a], qq = all.find(x => (x.id || x._id) === pick) || all[seeded('qm' + a, all.length)];
+    if (qq && pick !== (qq.id || qq._id) && a <= today()) pickRemember('quoteMonth', a, qq.id || qq._id);
+    const mo = moonsOfMonth(a, b), nowD = new Date();
+    const moons = mo ? `<div class="hm-moons">${mo.map(m => `<span class="${m.date < nowD ? 'past' : ''}" title="${esc(m.n)} · ${esc(m.date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}"><i>${m.icon}</i><b>${String(m.date.getDate()).padStart(2, '0')}</b><small>${esc(m.n.replace('Quarto ', '').replace('Lua ', ''))}</small></span>`).join('')}</div>` : '';
+    const swap = all.length > 1 ? `<button class="btn" style="background:#fff9" data-act="quote-swap" data-field="quoteMonth" data-week="${a}" data-cur="${esc(qq.id || qq._id)}"${quoteBusy ? ' disabled' : ''}>↻ Trocar</button>` : '';
+    return `<section class="card hero ${span} herom"><div class="hm-top">${cd}<div><div class="eyebrow">${esc(rangeLabel(v, ref))}</div><div class="hm-pct">${esc(q2)}</div><small class="hm-pi">${G.length ? ok + ' de ' + G.length + ' metas do Pião em dia' : 'Sem metas no Pião'}</small></div></div>${qq ? `<div class="hm-q">“${esc(qq.text)}”</div><div class="meta">${esc([qq.author, qq.title].filter(Boolean).join(' · '))}${P.last ? ' · frase do mês passado' : ''}</div>` : ''}${moons}<div style="display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:1;margin-top:10px"><a class="btn" href="${APPS.grifo.url}" target="_blank" rel="noopener">Abrir o Grifo ↗</a>${swap}</div>${deco}</section>`;
+  }
   return `<section class="card hero ${span} withmoon${span === 's4' ? ' herosm' : ''}">${cd}<div class="eyebrow">${esc(rangeLabel(v, ref))}</div><div class="quote">${esc(q2)}</div><div class="meta">${G.length ? ok + ' de ' + G.length + ' metas do Pião em dia ou concluídas.' : 'Nenhuma meta do Pião para este período.'}</div><a class="btn" href="${APPS.piao.url}" target="_blank" rel="noopener">Abrir o Pião ↗</a>${deco}</section>`;
 }
 function ringLongo(v) {
@@ -1909,7 +1925,7 @@ document.addEventListener('click', async e => {
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();
   if (act === 'vit-swap') vitSwap(a.dataset.week, a.dataset.cur);
-  if (act === 'quote-swap') quoteSwap(a.dataset.week, a.dataset.cur);
+  if (act === 'quote-swap') quoteSwap(a.dataset.week, a.dataset.cur, a.dataset.field || 'quoteWeek');
   if (act === 'gar-cat') { GAR.cat = a.dataset.cat; GAR.more = false; render(); }
   if (act === 'gar-more') { GAR.more = true; render(); }
   if (act === 'td-close') { e.preventDefault(); tdClose(a.dataset.id); }
