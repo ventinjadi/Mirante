@@ -1355,14 +1355,35 @@ function rodaSvg(areas, scores, prev) {
     const [lx, ly] = pt(R, a0); s += `<line x1="${C}" y1="${CY}" x2="${lx}" y2="${ly}" stroke="#fff" stroke-width="2"/>`;
     const p = prev?.[a.id]; if (typeof p === 'number' && p > 0) { const [x0, y0] = pt(R * p / 10, a0), [x1, y1] = pt(R * p / 10, a1); s += `<path d="M${x0} ${y0}A${R * p / 10} ${R * p / 10} 0 0 1 ${x1} ${y1}" fill="none" stroke="#3b2220" stroke-width="1.6" stroke-dasharray="4 4"/>`; }
     const mid = a0 + step / 2, [tx, ty] = pt(R + 14, mid), cos = Math.cos(mid), anchor = Math.abs(cos) < .25 ? 'middle' : cos > 0 ? 'start' : 'end', dy = Math.sin(mid) < -.5 ? -4 : Math.sin(mid) > .5 ? 10 : 4;
-    s += `<text x="${tx}" y="${(+ty + dy).toFixed(1)}" text-anchor="${anchor}" font-size="11" fill="#3b2220">${esc(a.name.length > 16 ? a.name.slice(0, 15) + '…' : a.name)}${typeof v === 'number' ? `<tspan font-weight="700" dx="4">${v}</tspan>` : ''}</text>`;
+    s += `<text x="${tx}" y="${(+ty + dy).toFixed(1)}" text-anchor="${anchor}" font-size="11" fill="#3b2220">${esc(a.name.length > 16 ? a.name.slice(0, 15) + '…' : a.name)}${typeof v === 'number' ? `<tspan font-weight="700" dx="4">${String(v).replace('.', ',')}</tspan>` : ''}</text>`;
   });
   return s + '</svg>';
+}
+/* semestre e ano: média das revisões feitas no período × média do período anterior (vazias não contam) */
+function rodaMediaCard(S, revs, qOf, a, b, nM, span, T) {
+  const areas = (S.areas || []).filter(x => !x.off);
+  const inP = (x0, x1) => revs.filter(r => r.q >= qOf(x0) && r.q <= qOf(x1));
+  const avgOf = list => { const o = {}; areas.forEach(x => { const v = list.map(r => r.scores[x.id]).filter(v => typeof v === 'number'); if (v.length) o[x.id] = Math.round(sum(v) / v.length * 10) / 10; }); return o; };
+  const pa = addMonths(a, -nM), pb = addDays(a, -1), cur = inP(a, b), old = inP(pa, pb);
+  const lab = (x0) => nM > 6 ? 'de ' + x0.slice(0, 4) : (+x0.slice(5, 7) <= 6 ? '1º' : '2º') + ' semestre ' + x0.slice(0, 4);
+  const qN = list => { const l = list.map(r => +r.q.slice(-1) + 'º'); return (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l.at(-1) : l[0]) + ' tri'; };
+  if (!cur.length && !old.length) return card('piao', empty('Ainda não há revisão da roda da vida no Pião neste período nem no anterior.'), { span, title: T });
+  const main = cur.length ? cur : old, sc = avgOf(main), pv = cur.length && old.length ? avgOf(old) : null;
+  const lastImp = [...main].reverse().find(r => r.importance)?.importance;
+  let w = 0, t = 0; areas.forEach(x => { const v = sc[x.id]; if (typeof v !== 'number') return; const i = lastImp ? (lastImp[x.id] ?? 3) : 1; w += i; t += i * v; });
+  const avg = w ? t / w : null, f1 = v => (Math.round(v * 10) / 10).toLocaleString('pt-BR');
+  const sorted = areas.filter(x => typeof sc[x.id] === 'number').sort((x, y) => sc[y.id] - sc[x.id]);
+  const list = sorted.map(x => { const v = sc[x.id], p0 = pv?.[x.id], dd = typeof p0 === 'number' ? Math.round((v - p0) * 10) / 10 : null; return `<div class="rd-row"><span class="dot" style="background:${esc(x.color)}"></span><span class="rd-n">${esc(x.name)}</span><b>${f1(v)}</b><i class="${dd > 0 ? 'up' : dd < 0 ? 'down' : ''}">${dd == null || dd === 0 ? '' : (dd > 0 ? '+' : '') + f1(dd)}</i></div>`; }).join('');
+  const what = cur.length ? `Média ${nM > 6 ? 'do ano' : 'do semestre'} · ${cur.length} revisão(ões): ${qN(cur)}` : `Ainda sem revisão ${nM > 6 ? 'neste ano' : 'neste semestre'} · mostrando a média ${nM > 6 ? 'de ' + pa.slice(0, 4) : 'do ' + lab(pa)} (${qN(old)})`;
+  const head = `<div class="rd-head"><div><small>${what}</small><b>${avg != null ? f1(avg) : '—'}</b><span>${lastImp ? 'média pelo que importa' : 'de média'}</span></div>${pv ? `<small class="muted">tracejado: média ${nM > 6 ? 'de ' + pa.slice(0, 4) : 'do ' + lab(pa)} (${qN(old)})</small>` : cur.length ? `<small class="muted">sem revisão no período anterior para comparar</small>` : ''}</div>`;
+  return card('piao', `<div class="rd">${head}<div class="rd-body"><div class="rd-wheel">${rodaSvg(areas, sc, pv)}</div><div class="rd-list">${list}</div></div></div>`, { span, title: T });
 }
 function rodaCard(a, b, span = 's12') {
   const S = D.piao, T = 'Pião · roda da vida'; if (!S) return card('piao', errOf('piao') || empty('Carregando…'), { span, title: T });
   const qOf = d => d.slice(0, 4) + '-T' + (Math.floor((+d.slice(5, 7) - 1) / 3) + 1), q = qOf(a);
   const revs = [...(S.reviews || [])].filter(r => r && r.q && r.scores).sort((x, y) => x.q < y.q ? -1 : 1);
+  const nM = monthsOf(a, b).length;
+  if (nM > 3) return rodaMediaCard(S, revs, qOf, a, b, nM, span, T);
   let r = [...revs].reverse().find(x => x.q < q), own = false;
   if (!r) { const qb = qOf(b); r = [...revs].reverse().find(x => x.q >= q && x.q <= qb); own = !!r; }
   if (!r) return card('piao', empty('Ainda não há revisão da roda da vida no Pião antes deste ' + perName(a, b) + '.'), { span, title: T });
