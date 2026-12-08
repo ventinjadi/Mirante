@@ -1487,15 +1487,16 @@ function pixelMonthCard(a, b, span = 's4') {
   const wH = weeks.map(x => `<div class="pw-row"><span>${esc(br(x.w))}–${esc(br(addDays(x.w, 6)))}</span><i class="pw-b"><u style="width:${x.avg != null ? x.avg / mx * 100 : 0}%"></u></i><b>${x.avg != null ? hm(x.avg) + '/dia' : '—'}</b></div>`).join('');
   return card('pixel', `<div class="kv kv3" style="margin-top:0"><div><small>No mês</small><b>${hm(tot)}</b></div><div><small>Média/dia</small><b>${hm(tot / days)}</b></div><div><small>Dias</small><b>${days}</b></div></div><div class="agday" style="margin-top:12px">Por semana</div>${wH}<div class="agday" style="margin-top:12px">Apps do mês</div>${apps.map(x => `<div class="pxrow"><span>${esc(String(x.name).replace(/^\w/, c => c.toUpperCase()))}</span><b>${hm(x.min)}</b></div><div class="bar" style="margin:2px 0 6px"><i style="width:${x.min / amx * 100}%;background:#8463c4"></i></div>`).join('')}`, { span, title: T });
 }
+const CONFLICT_REASONS = { comunicacao: '💬 Comunicação', rotina: '🕰️ Tempo e rotina', tarefas: '🏠 Tarefas', dinheiro: '💳 Dinheiro', limites: '🚧 Limites', expectativas: '🎯 Expectativas', inseguranca: '💭 Insegurança', familia: '👥 Família', planos: '📅 Planos', outros: '📝 Outros' };
 function mareMonthCard(a, b, span = 's4') {
   const T = 'Maré · mês'; if (D.emo == null && D.well == null) return card('mare', errOf('emo', 'well') || empty('Carregando…'), { span, title: T });
-  const t0 = today(), fams = {}; let anx = 0, conf = 0, reg = 0;
+  const t0 = today(), fams = {}, cPeople = {}, cCats = {}, cDays = []; let anx = 0, conf = 0, reg = 0;
   const cell = d => {
     let es = (D.emo || []).filter(e => e.date === d); if (es.some(e => e.period === 'daily')) es = es.filter(e => e.period === 'daily');
     const w = (D.well || []).find(x => x.date === d)?.details; if (es.length || w) reg++;
     es.forEach(e => { if (MARE_FAM[e.family]) fams[e.family] = (fams[e.family] || 0) + 1; });
     if (w?.anxiety?.occurred === true) anx += w.anxiety.count || 1;
-    if (w?.conflict?.occurred === true || (w?.conflict?.events || []).length) conf += (w.conflict.events || []).length || 1;
+    if (w?.conflict?.occurred === true || (w?.conflict?.events || []).length) { const evs = w.conflict.events || []; conf += evs.length || 1; cDays.push(d); evs.forEach(ev => { if (ev.personName) cPeople[ev.personName] = (cPeople[ev.personName] || 0) + 1; (ev.categories || []).forEach(c => cCats[c] = (cCats[c] || 0) + 1); }); (w.conflict.categories || []).forEach(c => cCats[c] = (cCats[c] || 0) + 1); }
     const f = es[0] ? MARE_FAM[es[0].family] : null, h = mareVals(w, 'health').at(-1);
     return `<span class="mm-c${d === t0 ? ' now' : ''}${d > t0 ? ' fut' : ''}" title="${esc(brDay(d))}${es.length ? ' · ' + esc(es.map(y => y.specific || y.group_name || MARE_FAM[y.family]?.[0]).join(', ')) : ''}"><i style="${f ? 'background:' + f[1] : ''}" class="${f ? '' : 'e'}">${MARE_HEALTH[h] ? MARE_HEALTH[h][0] : ''}</i><small>${+d.slice(8)}</small></span>`;
   };
@@ -1503,7 +1504,8 @@ function mareMonthCard(a, b, span = 's4') {
   const grid = `<div class="mm-grid">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(x => `<b>${x}</b>`).join('')}${'<span></span>'.repeat(first)}${days.map(cell).join('')}</div>`;
   const top = Object.entries(fams).sort((x, y) => y[1] - x[1]).slice(0, 3);
   const tags = `<div style="margin-top:10px">${top.map(([f, n]) => `<span class="tag" style="background:${MARE_FAM[f][1]}">${esc(MARE_FAM[f][0])} · ${n}</span>`).join('')}${anx ? `<span class="tag warn">${anx} crise(s) de ansiedade</span>` : reg ? '<span class="tag ok">Sem crises</span>' : ''}${conf ? `<span class="tag bad">${conf} conflito(s)</span>` : reg ? '<span class="tag ok">Sem conflitos</span>' : ''}</div><p class="muted" style="font-size:11px;margin:6px 0 0">${reg} dia(s) registrados · cor = emoção principal · emoji = saúde</p>`;
-  return card('mare', grid + tags, { span, title: T });
+  const confH = `<div class="mc-box"><div class="mc-h"><b>Conflitos no mês</b><span class="mc-n${conf ? ' bad' : ''}">${conf}</span></div>${conf ? `<small>${cDays.length} dia(s): ${cDays.map(d => esc(br(d))).join(', ')}</small>${Object.keys(cPeople).length ? `<div>${Object.entries(cPeople).sort((x, y) => y[1] - x[1]).map(([p2, n]) => `<span class="tag">${esc(p2)} · ${n}</span>`).join('')}</div>` : ''}${Object.keys(cCats).length ? `<div>${Object.entries(cCats).sort((x, y) => y[1] - x[1]).map(([c, n]) => `<span class="tag warn">${esc(CONFLICT_REASONS[c] || c)} · ${n}</span>`).join('')}</div>` : ''}` : '<small>Nenhum conflito registrado. 💛</small>'}</div>`;
+  return card('mare', grid + tags + confH, { span, title: T });
 }
 function sequenciaMonthCard(a, b, span = 's4') {
   const T = 'Sequência · mês'; if (!D.seqDaily) return card('sequencia', errOf('seqDaily') || empty('Carregando…'), { span, title: T });
