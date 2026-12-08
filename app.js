@@ -1458,6 +1458,20 @@ function sequenciaMonthCard(a, b, span = 's4') {
     return `<div class="sm-row"><div class="sw-lab"><b>${label}</b><small>${n ? `${Math.round(pct(D2, T2))}% feito · ✓${D2} ✗${S2} · ${full} dia(s) completos` : 'sem registro'}</small></div><div class="sm-dots">${dots}</div></div>`; };
   return card('sequencia', row('Rotina', 'today') + row('Casa', 'house') + `<small class="seqmeta">Cada bolinha é um dia: quanto mais verde, mais da rotina foi feita.</small>`, { span, title: T });
 }
+function postalMonthCard(a, b, span = 's4') {
+  const S = D.postal, T = 'Postal · mês'; if (!S) return card('postal', errOf('postal') || empty('Carregando…'), { span, title: T });
+  const ex = (S.experiences || []).filter(e => !e.deleted && e.date >= a && e.date <= b).sort((x, y) => (x.date + (x.time || '')).localeCompare(y.date + (y.time || '')));
+  const done = ex.filter(e => e.status === 'Realizada'), cats = {}; done.forEach(e => { const c = e.category || 'Outros'; cats[c] = (cats[c] || 0) + 1; });
+  const rated = done.filter(e => e.rating && !isNaN(+e.rating)), avg = rated.length ? sum(rated.map(e => +e.rating)) / rated.length : null;
+  const trips = (S.trips || []).filter(t => !t.deleted && t.end >= a && t.start <= b);
+  const tile = e => { const l = Array.isArray(e.photos) ? e.photos : [], v = l[+e.cover || 0] || l[0], id = v && /^drive:/.test(v) ? driveId(v) : '', u = v && !id ? safeUrl(v) : '';
+    return `<a class="pw-post${e.status === 'Realizada' ? '' : ' plan'}" href="${esc(APPS.postal.url)}" target="_blank" rel="noopener"><span class="pw-ph">${id ? `<img data-drive="${esc(id)}" alt="">` : u ? `<img src="${esc(u)}" alt="">` : `<span style="font-size:24px">${e.category === 'Restaurantes' ? '🍽️' : '📍'}</span>`}${l.length > 1 ? `<i>${l.length}</i>` : ''}</span><b>${esc(e.name)}</b><small>${esc(brDay(e.date))}${e.status === 'Realizada' && e.rating ? ' · ★ ' + esc(e.rating) : e.status !== 'Realizada' ? ' · planejado' : ''}</small></a>`; };
+  if (ex.some(e => (e.photos || []).some(v => /^drive:/.test(v)))) setTimeout(hydratePhotos, 0);
+  const kv = `<div class="kv kv3" style="margin-top:0"><div><small>Visitados</small><b>${done.length}</b></div><div><small>Planejados</small><b>${ex.length - done.length}</b></div><div><small>Nota média</small><b>${avg != null ? '★ ' + avg.toFixed(1) : '—'}</b></div></div>`;
+  const tags = Object.keys(cats).length ? `<div style="margin:8px 0 2px">${Object.entries(cats).sort((x, y) => y[1] - x[1]).map(([c, n]) => `<span class="tag">${c === 'Restaurantes' ? '🍽️' : '📍'} ${esc(c)} · ${n}</span>`).join('')}</div>` : '';
+  const tr = trips.length ? `<div style="margin:4px 0">${trips.map(t => `<span class="tag">✈️ ${esc(t.name)} · ${br(t.start)}${t.end !== t.start ? '–' + br(t.end) : ''}</span>`).join('')}</div>` : '';
+  return card('postal', kv + tags + tr + (ex.length ? `<div class="pw-grid cmp" style="margin-top:8px">${ex.map(tile).join('')}</div>` : empty('Nenhuma experiência neste mês.')), { span, title: T });
+}
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroLongo, 'mes', a, b)}${safe(piaoCard, piaoKey('mes', ref), 's4')}
@@ -1466,7 +1480,7 @@ function viewMes() {
   ${safe(estanteMonthCard, a, b, 's4 mrowm')}${safe(vitrolaMonthCard, a, b, 's4 mrowm')}${safe(ensaioMonthCard, a, b, 's4 mrowm')}
   ${safe(bolsoMonthCard, a, b)}${safe(pixelMonthCard, a, b)}${safe(fichCard, r, 's4', [a, b])}
   ${safe(penduloCard, a, b)}${safe(mareMonthCard, a, b, 's4')}${safe(sequenciaMonthCard, a, b, 's4')}
-  ${safe(pautaWeekCard, a, 's6', b)}${safe(camarimWeekCard, a, 's6', b)}
+  ${safe(pautaWeekCard, a, 's4', b)}${safe(camarimWeekCard, a, 's4', b)}${safe(postalMonthCard, a, b)}
   ${spanAs(safe(garimpoCard, a, b), 's12')}</div>`;
 }
 function viewLongo(v) {
