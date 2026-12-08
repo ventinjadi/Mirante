@@ -1550,6 +1550,20 @@ function astralMonthCard(a, b, span = 's4 astrow') {
   const evH = ev.map(e => `<div class="as-ev${e.date < now ? ' past' : ''}"><span class="as-g">${esc(vs(e.glyph || '•'))}</span><span><b>${esc(e.title)}</b> <em class="tag t-${esc(e.tone)}">${esc(e.tone)}</em><small>${fDay(e.date)} · ${e.date.toLocaleDateString('pt-BR', { weekday: 'short' })}${e.kind === 'moon' || e.kind === 'eclipse' ? ' · ' + fTime(e.date) : ''}</small><span class="as-t">${esc(e.text)}</span>${e.from && e.until ? `<small>⏳ de ${fDay(e.from)} a ${fDay(e.until)}</small>` : e.until ? `<small>⏳ até ${fDay(e.until)}</small>` : ''}${e.tip ? `<span class="as-tip">💡 ${esc(e.tip)}</span>` : ''}</span></div>`).join('');
   return card('astral', `<div class="as-scroll">${sjH ? `<div class="agday" style="margin-top:0">Saju · meses solares</div>${sjH}` : ''}<div class="agday">Principais do mês · ${ev.length}</div>${evH || empty('Nada de importante neste mês.')}</div>`, { span, title: T });
 }
+function midiaNumCard(a, b, span = 's12') {
+  const inR = d => d && String(d).slice(0, 10) >= a && String(d).slice(0, 10) <= b;
+  const tile = (k, nums) => `<a class="mn-t" href="${esc(APPS[k].url)}" target="_blank" rel="noopener"><span class="mn-h"><img src="${esc(APPS[k].icon)}" alt="">${esc(APPS[k].n)} <i>↗</i></span><span class="mn-ns">${nums.map(([v, l]) => `<span><b>${v}</b><small>${esc(l)}</small></span>`).join('')}</span></a>`;
+  const out = [];
+  if (D.pipoca) { const f = D.pipoca.filter(r => String(r.id).startsWith('film:') && r.payload && !r.payload.deleted); out.push(tile('pipoca', [[f.filter(r => inR(r.payload.watchedDate)).length, 'filmes vistos'], [f.filter(r => !r.payload.watchedDate && (r.payload.planPeriods || []).some(inR)).length, 'planejados']])); }
+  if (D.maratona) { const sh = D.maratona.filter(r => r.k === 'show' && !(r.del === true || r.del === 'true')); out.push(tile('maratona', [[sum(sh.map(s2 => Object.values(s2.w || {}).filter(w => w && inR(w.date)).length)), 'episódios'], [sh.filter(s2 => s2.st === 'Concluída' && inR(s2.done)).length, 'séries concluídas']])); }
+  for (const k of ['prosa', 'diva']) if (D[k]) { const eps = rowsP(D[k]).filter(x => x.kind === 'episode'); out.push(tile(k, [[eps.filter(e => e.status === 'done' && inR(e.watched || e.lastListened)).length, k === 'prosa' ? 'ouvidos' : 'vistos'], [eps.filter(e => e.status === 'pending').length, 'na fila']])); }
+  if (D.lume) { const S = estante(), logs = S.logs.filter(l => inR(l.date)), ids = [...new Set(logs.map(l => S.books[l.bookId]?._id || l.bookId))]; out.push(tile('estante', [[sum(logs.map(l => +l.pages || 0)), 'páginas'], [ids.length, 'livros lidos'], [ids.filter(id => S.books[id]?.pages && S.total(id) >= S.books[id].pages).length, 'terminados']])); }
+  const V = VITM[a + '|' + b]; if (!V) vitLoad(a, b);
+  if (V && !V.busy && !V.err) { const rated = new Set(V.tr.map(t => t.album_id)), heard = new Set([...V.al.filter(x => x.status === 'concluido' && inR(x.completed_at)).map(x => x.id), ...rated]); out.push(tile('vitrola', [[heard.size, 'discos ouvidos'], [rated.size, 'com nota'], [V.pl.length, 'playlists']])); }
+  else out.push(tile('vitrola', [['…', 'carregando']]));
+  if (D.ensaio) { const it = rowsP(D.ensaio).filter(x => x.title && x._id !== 'settings'), rd = it.filter(x => x.status === 'done' && inR(x.completed)); out.push(tile('ensaio', [[rd.length, 'textos lidos'], [sum(rd.map(x => Number(x.minutes) || 0)), 'min de leitura']])); }
+  return card('pipoca', `<div class="mn-grid">${out.join('')}</div>`, { span, title: 'Mídias em números' });
+}
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroLongo, 'mes', a, b, 's8')}${safe(piaoCard, piaoKey('mes', ref), 's4')}
@@ -1565,7 +1579,7 @@ function viewMes() {
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
   let extra = '';
-  if (v === 'trimestre') extra = safe(rodaCard, a, b, 's8') + safe(ringSemana, a, b, true, 's4') + safe(cultivoCard, a, b);
+  if (v === 'trimestre') extra = safe(rodaCard, a, b, 's8') + safe(ringSemana, a, b, true, 's4') + safe(midiaNumCard, a, b) + safe(cultivoCard, a, b);
   if (v === 'ano') extra = safe(maratonaCard, a, b) + safe(postalCard, a, b) + safe(acervoAno);
   return `<div class="grid">${safe(heroLongo, v, a, b)}${safe(piaoCard, piaoKey(v, ref), 's4')}
   ${safe(todoistCard, v, a, b, 's12')}${extra}</div>`;
