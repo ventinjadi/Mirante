@@ -667,7 +667,7 @@ function pixelWeekCard(a, span = 's6') {
   const nice = x => games.get(x.pkg) || String(x.name || x.pkg).replace(/^\w/, c => c.toUpperCase());
   const gaming = sum(apps.filter(x => games.has(x.pkg)).map(x => x.min));
   const goalRows = [...goals.entries()].filter(([, g]) => g > 0).map(([pkg, g]) => { const ds = days.filter((d, i) => vals[i] != null), ok = ds.filter(d => (perDay[pkg + '|' + d] || 0) <= g).length; const ap = apps.find(x => x.pkg === pkg) || { pkg, name: pkg }; return `<span class="tag ${ok === ds.length ? 'ok' : 'warn'}">${esc(nice(ap))}: meta em ${ok}/${ds.length} dias</span>`; }).join('');
-  const body = `<div class="kv" style="margin-top:0"><div><small>Média por dia</small><b>${hm(avg)}</b></div><div><small>Na semana</small><b>${hm(tot)}</b></div><div><small>Jogos</small><b>${hm(gaming)}</b></div></div>`
+  const body = `<div class="kv" style="margin-top:0"><div><small>Na semana</small><b>${hm(tot)}</b></div><div><small>Jogos</small><b>${hm(gaming)}</b></div></div>`
     + (prevAvg != null ? `<p class="muted" style="font-size:12px;margin:6px 0 0">${Math.abs(avg - prevAvg) < 5 ? 'Parecido com a semana passada' : hm(Math.abs(avg - prevAvg)) + ' por dia ' + (avg > prevAvg ? 'a mais' : 'a menos') + ' que a semana passada'}</p>` : '')
     + weekBars(a, vals, hm, '#8463c4')
     + apps.slice(0, 5).map(x => `<div class="pxrow"><span>${esc(nice(x))}</span><b>${hm(x.min)}</b></div><div class="bar" style="margin:2px 0 7px"><i style="width:${x.min / mx * 100}%;background:#8463c4"></i></div>`).join('')
