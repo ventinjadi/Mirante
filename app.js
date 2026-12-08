@@ -1305,11 +1305,60 @@ function cultivoCard(a, b) {
   const doneOf = p => Math.max(0, Math.floor(Number(p.creditedDays) || 0)) + Object.keys(p.log || {}).filter(k => (p.prayerIds?.length || 0) > 0 && p.prayerIds.every(id => (p.log[k] || []).includes(id))).length;
   return card('cultivo', `<div class="cols2">${ps.map(p => { const d = doneOf(p), tot = Number(p.days) || 1, todayOk = (p.prayerIds?.length || 0) > 0 && p.prayerIds.every(id => (p.log?.[t] || []).includes(id)); return `<div class="li" style="border:0"><span class="t"><b>${esc(p.name)}</b>${bar(pct(d, tot), '#d63b3b')}<small>${p.start > t ? 'Começa em ' + br(p.start) : d + ' de ' + tot + ' dias'} · até ${br(p.end)}${p.start <= t && p.end >= t ? (todayOk ? ' · <span class="tag ok">rezada hoje</span>' : ' · <span class="tag warn">falta hoje</span>') : ''}</small></span></div>`; }).join('')}</div>`, { span: 's12', title: 'Cultivo · promessas' });
 }
+/* ---------- MÊS: Pipoca, Maratona, Estante e Ensaio com imagens ---------- */
+function pipocaMonthCard(a, b, span = 's4') {
+  const T = 'Pipoca · mês'; if (!D.pipoca) return card('pipoca', errOf('pipoca') || empty('Carregando…'), { span, title: T });
+  const I = pipocaInfo(), st = Object.fromEntries(D.pipoca.map(r => [r.id, r.payload || {}]));
+  const films = D.pipoca.filter(r => String(r.id).startsWith('film:') && r.payload && !r.payload.deleted);
+  const title = r => r.payload.title || I.get(r.id)?.title || String(r.id).split(':')[1].replace(/(^|\s)\S/g, c => c.toUpperCase());
+  const poster = r => safeUrl(r.payload.poster) || I.get(r.id)?.poster || '';
+  const m = a.slice(0, 7), qs = [[m + '-01', m + '-15'], [m + '-16', monthEnd(m)]], half = d => d.slice(0, 8) + (+d.slice(8) <= 15 ? '01' : '16');
+  const goal = p => { const n = st['quinzena:' + p]?.goal; return Number.isInteger(n) && n >= 0 ? n : 3; };
+  const tile = r => { const w = r.payload.watchedDate, pst = poster(r); return `<a class="pfilm${w ? ' done' : ''}" href="${esc(APPS.pipoca.url)}" target="_blank" rel="noopener" title="${esc(title(r))}">${pst ? `<img src="${esc(pst)}" alt="" loading="lazy">` : '<span class="nocov">🎬</span>'}<b>${esc(title(r))}</b><small>${w ? '✓ ' + esc(br(w)) : 'planejado'}</small></a>`; };
+  let tot = 0, g = 0;
+  const qh = qs.map(([p, e]) => { const seen = films.filter(r => r.payload.watchedDate >= p && r.payload.watchedDate <= e), plan = films.filter(r => !r.payload.watchedDate && ((Array.isArray(r.payload.planPeriods) && r.payload.planPeriods.includes(p)) || (r.payload.planDate && half(r.payload.planDate) === p))); tot += seen.length; g += goal(p);
+    return `<div class="agday" style="margin-top:10px">${br(p)}–${br(e)} · ${seen.length} de ${goal(p)}</div>${seen.length || plan.length ? `<div class="pfilms pfm">${[...plan, ...seen].map(tile).join('')}</div>` : '<small class="muted">Nenhum filme nesta quinzena.</small>'}`; }).join('');
+  return card('pipoca', `<div class="mhead"><b>${tot} de ${g}</b> filmes no mês${bar(pct(tot, g), '#283644')}</div>${qh}`, { span, title: T });
+}
+function maratonaMonthCard(a, b, span = 's4') {
+  const T = 'Maratona · mês'; if (!D.maratona) return card('maratona', errOf('maratona') || empty('Carregando…'), { span, title: T });
+  const rows = D.maratona.filter(r => !r.del || r.del === false || r.del === 'false'), shows = rows.filter(r => r.k === 'show');
+  const name = r => r.t || r.o || String(r.id).replace(/^show:/, '').replace(/(^|\s)\S/g, c => c.toUpperCase());
+  const per = shows.map(s => ({ s, n: Object.values(s.w || {}).filter(w => w && w.date >= a && w.date <= b).length })).filter(x => x.n).sort((x, y) => y.n - x.n);
+  const watching = shows.filter(s => s.st === 'Assistindo' && !per.some(x => x.s.id === s.id));
+  const y = a.slice(0, 4), done = shows.filter(s => s.st === 'Concluída' && String(s.done || '').slice(0, 7) === a.slice(0, 7)), goal = Number(rows.find(r => r.id === 'settings')?.goal) || 0, doneY = shows.filter(s => s.st === 'Concluída' && String(s.done || '').startsWith(y)).length;
+  const ids = [...per.map(x => x.s.id), ...watching.map(s => s.id)]; if (ids.length) setTimeout(() => marEpsLoad(ids), 0);
+  const tile = (s, n) => { const cov = safeUrl(s.cover), sp = MEPS.have[s.id], fin = s.st === 'Concluída'; return `<a class="pfilm${fin ? ' fin' : ''}" href="${esc(APPS.maratona.url)}" target="_blank" rel="noopener" title="${esc(name(s))}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : '<span class="nocov">📺</span>'}<b>${esc(name(s))}</b><small>${n ? n + ' ep. no mês' : 'assistindo'}${fin ? ' · ✓ concluída' : ''}</small>${sp && sp.total ? `<span class="pf-bar"><i style="width:${pct(sp.seen, sp.total)}%"></i></span><small>${sp.seen}/${sp.total} da série</small>` : ''}</a>`; };
+  const eps = sum(per.map(x => x.n));
+  return card('maratona', `<div class="mhead"><b>${eps}</b> episódio(s) no mês · ${done.length} série(s) concluída(s)${goal ? ` · ${doneY} de ${goal} no ano${bar(pct(doneY, goal), '#82556c')}` : ''}</div>${per.length || watching.length ? `<div class="pfilms pfm">${per.map(x => tile(x.s, x.n)).join('')}${watching.slice(0, 6).map(s => tile(s, 0)).join('')}</div>` : empty('Nenhum episódio assistido neste mês.')}`, { span, title: T });
+}
+function estanteMonthCard(a, b, span = 's4') {
+  const T = 'Estante · mês'; if (!D.lume) return card('estante', errOf('lume') || empty('Carregando…'), { span, title: T });
+  const S = estante(), logs = S.logs.filter(l => l.date >= a && l.date <= b), pages = sum(logs.map(l => +l.pages || 0)), days = new Set(logs.filter(l => +l.pages > 0).map(l => l.date)).size;
+  const plan = sum(S.plans.filter(p => p.date >= a && p.date <= b).map(p => +p.pages || 0));
+  const ids = [...new Set(logs.map(l => l.bookId))];
+  const tile = id => { const bk = S.books[id]; if (!bk) return ''; const mp = sum(logs.filter(l => l.bookId === id).map(l => +l.pages || 0)), tp = S.total(id), cov = safeUrl(bk.cover), fin = bk.pages && tp >= bk.pages; return `<a class="pfilm${fin ? ' fin' : ''}" href="${esc(APPS.estante.url)}" target="_blank" rel="noopener" title="${esc(bk.title)}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📖</span>`}<b>${esc(bk.title)}</b><small>${mp} pág. no mês${fin ? ' · ✓ terminado' : ''}</small>${bk.pages ? `<span class="pf-bar"><i style="width:${pct(tp, bk.pages)}%;background:#c9921a"></i></span><small>${Math.round(pct(tp, bk.pages))}% do livro</small>` : ''}</a>`; };
+  const fin = ids.filter(id => { const bk = S.books[id]; return bk?.pages && S.total(id) >= bk.pages; }).length;
+  return card('estante', `<div class="mhead"><b>${pages}</b> páginas no mês${plan ? ' de ' + plan + ' planejadas' : ''} · ${days} dia(s) lendo${fin ? ' · ' + fin + ' livro(s) terminado(s)' : ''}${plan ? bar(pct(pages, plan), '#c9921a') : ''}</div>${ids.length ? `<div class="pfilms pfm">${ids.map(tile).join('')}</div>` : empty('Nenhuma leitura registrada neste mês.')}`, { span, title: T });
+}
+function ensaioMonthCard(a, b, span = 's8') {
+  const T = 'Ensaio · mês'; if (!D.ensaio) return card('ensaio', errOf('ensaio') || empty('Carregando…'), { span, title: T });
+  const it = rowsP(D.ensaio).filter(x => x.title && x._id !== 'settings');
+  const inM = x => (Array.isArray(x.planWeeks) && x.planWeeks.some(w => w >= addDays(a, -6) && w <= b && addDays(w, 6) >= a)) || (/^\d{4}-\d{2}-\d{2}$/.test(x.planned || '') && x.planned >= a && x.planned <= b);
+  const isRead = x => x.status === 'done' && String(x.completed || '').slice(0, 10) >= a && String(x.completed || '').slice(0, 10) <= b;
+  const list = it.filter(x => inM(x) || isRead(x)).sort((x, y) => (x.status === 'done') - (y.status === 'done') || String(y.completed || '').localeCompare(String(x.completed || '')));
+  const nRead = it.filter(isRead).length, mins = list.filter(isRead).reduce((n, x) => n + (Number(x.minutes) || 0), 0);
+  const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  const tile = x => { const done = x.status === 'done', ic = ['Palestra', 'Entrevista', 'Debate'].includes(x.type) ? '🎤' : x.type === 'Livro' ? '📖' : '📰', site = x.source || host(x.url);
+    return `<a class="ens${done ? ' done' : ''}" href="${esc(safeUrl(x.url) || APPS.ensaio.url)}" target="_blank" rel="noopener"><span class="ens-top"><em>${ic} ${esc(x.type || 'Texto')}</em>${x.minutes ? `<i>⏱ ${esc(x.minutes)} min</i>` : ''}</span><b class="ens-t">${esc(x.title)}</b>${x.author ? `<span class="ens-a">por ${esc(x.author)}</span>` : ''}<span class="ens-f">${site ? `<span class="ens-s">↗ ${esc(site)}</span>` : '<span></span>'}<span class="ens-st">${done ? '✓ lido' + (x.completed ? ' ' + esc(br(String(x.completed).slice(0, 10))) : '') : 'a ler'}</span></span></a>`; };
+  return card('ensaio', `<div class="mhead"><b>${nRead} de ${list.length}</b> textos lidos no mês${mins ? ' · ' + mins + ' min de leitura' : ''}${bar(pct(nRead, list.length), '#34483e')}</div>${list.length ? `<div class="enss">${list.map(tile).join('')}</div>` : empty('Nenhum texto escolhido ou lido neste mês.')}`, { span, title: T });
+}
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroLongo, 'mes', a, b)}${safe(piaoCard, piaoKey('mes', ref), 's4')}
   ${safe(todoistCard, 'mes', a, b, 's12')}
-  ${safe(penduloCard, a, b)}${safe(pipocaCard, a, b)}${safe(maratonaCard, a, b)}
+  ${safe(pipocaMonthCard, a, b)}${safe(maratonaMonthCard, a, b)}${safe(estanteMonthCard, a, b)}
+  ${safe(ensaioMonthCard, a, b, 's8')}${safe(penduloCard, a, b)}
   ${safe(garimpoCard, a, b)}${safe(pautaCard, r, 's4')}</div>`;
 }
 function viewLongo(v) {
