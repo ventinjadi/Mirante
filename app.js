@@ -1440,6 +1440,8 @@ async function vitLoad(a, b) {
       all('discos_albums', 'id,title,artist,cover_url,itunes_cover_url,status,started_at,completed_at', q => q.in('status', ['ouvindo', 'concluido'])),
       all('discos_tracks', 'album_id,rating,updated_at', q => q.not('rating', 'is', null).gte('updated_at', a).lte('updated_at', b + 'T23:59:59')),
       all('discos_playlists', 'id,name,kind,month_label,cover_url,created_at', q => q.gte('created_at', a).lte('created_at', b + 'T23:59:59'))]);
+    const miss = [...new Set(tr.map(t => t.album_id))].filter(id => !al.some(x => x.id === id));
+    if (miss.length) al.push(...await all('discos_albums', 'id,title,artist,cover_url,itunes_cover_url,status,started_at,completed_at', q => q.in('id', miss)));
     VITM[k] = { al, tr, pl };
   } catch (e) { VITM[k] = { err: e.message || String(e) }; }
   render();
@@ -1454,8 +1456,9 @@ function vitrolaMonthCard(a, b, span = 's4') {
   const avgOf = id => { const r = V.tr.filter(t => t.album_id === id).map(t => +t.rating); return r.length ? sum(r) / r.length : null; };
   const sugg = Object.entries(D.mirante?.vitWeek || {}).filter(([w]) => addDays(w, 6) >= a && w <= b).map(([, id]) => (D.discos || []).find(x => x.id === id)).filter(Boolean).map(x => ({ ...x, sugg: true }));
   const albums = [...done, ...V.al.filter(x => rated.has(x.id) && !done.includes(x)), ...now.filter(x => !done.includes(x) && !rated.has(x.id)), ...sugg.filter(x => !V.al.some(y => y.id === x.id))];
-  const tile = x => { const cov = safeUrl(x.itunes_cover_url) || safeUrl(x.cover_url), av = avgOf(x.id); return `<a class="pfilm sq" href="${esc(APPS.vitrola.url)}" target="_blank" rel="noopener" title="${esc(x.title)} · ${esc(x.artist || '')}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : '<span class="nocov">💿</span>'}<b>${esc(x.title)}</b><small>${esc(x.artist || '')}${av != null ? ' · ★ ' + av.toFixed(1) : ''}</small><small>${x.sugg ? 'sugestão da semana' : x.status === 'concluido' ? '✓ ouvido' : x.status === 'ouvindo' ? 'ouvindo' : ''}</small></a>`; };
-  const kv = `<div class="kv kv3" style="margin-top:0"><div><small>Ouvidos</small><b>${done.length}</b></div><div><small>Com nota</small><b>${ratedN}</b></div><div><small>Playlists</small><b>${V.pl.length}</b></div></div>`;
+  const tile = x => { const cov = safeUrl(x.itunes_cover_url) || safeUrl(x.cover_url), av = avgOf(x.id); return `<a class="pfilm sq" href="${esc(APPS.vitrola.url)}" target="_blank" rel="noopener" title="${esc(x.title)} · ${esc(x.artist || '')}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : '<span class="nocov">💿</span>'}<b>${esc(x.title)}</b><small>${esc(x.artist || '')}${av != null ? ' · ★ ' + av.toFixed(1) : ''}</small><small>${x.status === 'concluido' || rated.has(x.id) ? '✓ ouvido' : x.status === 'ouvindo' ? 'ouvindo' : x.sugg ? 'sugestão da semana' : ''}</small></a>`; };
+  const heard = new Set([...done.map(x => x.id), ...rated]);
+  const kv = `<div class="kv kv3" style="margin-top:0"><div><small>Ouvidos</small><b>${heard.size}</b></div><div><small>Com nota</small><b>${ratedN}</b></div><div><small>Playlists</small><b>${V.pl.length}</b></div></div>`;
   const sub = `<p class="muted" style="font-size:12px;margin:6px 0 8px">${nTracks ? nTracks + ' faixa(s) avaliada(s)' : 'Nenhuma faixa avaliada'}${now.length ? ' · ouvindo agora: ' + esc(now.slice(0, 2).map(x => x.title).join(', ')) : ''}</p>`;
   const pls = V.pl.length ? `<div class="agday" style="margin-top:10px">Playlists novas</div><div>${V.pl.map(p => `<span class="tag">🎧 ${esc(p.name)}${p.month_label ? ' · ' + esc(p.month_label) : ''}</span>`).join('')}</div>` : '';
   return card('vitrola', kv + sub + (albums.length ? `<div class="pfilms pfm">${albums.map(tile).join('')}</div>` : '') + pls, { span, title: T });
