@@ -1374,12 +1374,12 @@ function rodaCard(a, b, span = 's12') {
   const head = `<div class="rd-head"><div><small>${own ? 'Revisão deste trimestre (não há uma anterior)' : 'Ponto de partida: revisão do ' + esc(qLab(r.q))}${r.date ? ' · feita em ' + esc(br(r.date)) : ''}</small><b>${avg != null ? avg.toFixed(1).replace('.', ',') : '—'}</b><span>${r.importance ? 'média pelo que importa' : 'de média'}</span></div>${prev ? `<small class="muted">tracejado: ${esc(qLab(prev.q))}</small>` : ''}</div>`;
   return card('piao', `<div class="rd">${head}<div class="rd-body"><div class="rd-wheel">${rodaSvg(areas, r.scores, prev?.scores)}</div><div class="rd-list">${list}</div></div></div>`, { span, title: T });
 }
-function cultivoCard(a, b) {
-  const S = D.cultivo; if (!S) return card('cultivo', errOf('cultivo') || empty('Carregando…'), { span: 's12' });
+function cultivoCard(a, b, span = 's12') {
+  const S = D.cultivo; if (!S) return card('cultivo', errOf('cultivo') || empty('Carregando…'), { span });
   const t = today(), ps = (S.promises || []).filter(p => p.start <= b && p.end >= a).sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
-  if (!ps.length) return card('cultivo', empty('Nenhuma promessa neste período.'), { span: 's12', title: 'Cultivo · promessas' });
+  if (!ps.length) return card('cultivo', empty('Nenhuma promessa neste período.'), { span, title: 'Cultivo · promessas' });
   const doneOf = p => Math.max(0, Math.floor(Number(p.creditedDays) || 0)) + Object.keys(p.log || {}).filter(k => (p.prayerIds?.length || 0) > 0 && p.prayerIds.every(id => (p.log[k] || []).includes(id))).length;
-  return card('cultivo', `<div class="cols2">${ps.map(p => { const d = doneOf(p), tot = Number(p.days) || 1, todayOk = (p.prayerIds?.length || 0) > 0 && p.prayerIds.every(id => (p.log?.[t] || []).includes(id)); return `<div class="li" style="border:0"><span class="t"><b>${esc(p.name)}</b>${bar(pct(d, tot), '#d63b3b')}<small>${p.start > t ? 'Começa em ' + br(p.start) : d + ' de ' + tot + ' dias'} · até ${br(p.end)}${p.start <= t && p.end >= t ? (todayOk ? ' · <span class="tag ok">rezada hoje</span>' : ' · <span class="tag warn">falta hoje</span>') : ''}</small></span></div>`; }).join('')}</div>`, { span: 's12', title: 'Cultivo · promessas' });
+  return card('cultivo', `<div class="cols2">${ps.map(p => { const d = doneOf(p), tot = Number(p.days) || 1, todayOk = (p.prayerIds?.length || 0) > 0 && p.prayerIds.every(id => (p.log?.[t] || []).includes(id)); return `<div class="li" style="border:0"><span class="t"><b>${esc(p.name)}</b>${bar(pct(d, tot), '#d63b3b')}<small>${p.start > t ? 'Começa em ' + br(p.start) : d + ' de ' + tot + ' dias'} · até ${br(p.end)}${p.start <= t && p.end >= t ? (todayOk ? ' · <span class="tag ok">rezada hoje</span>' : ' · <span class="tag warn">falta hoje</span>') : ''}</small></span></div>`; }).join('')}</div>`, { span, title: 'Cultivo · promessas' });
 }
 /* ---------- MÊS: Pipoca, Maratona, Estante e Ensaio com imagens ---------- */
 function pipocaMonthCard(a, b, span = 's4') {
@@ -1626,7 +1626,7 @@ function seqTriCard(a, b, span = 's12') {
   const by = Object.fromEntries(D.seqDaily.map(r => [r.day, r.data || {}])), t0 = today();
   const stat = (k, x0, x1) => { let T2 = 0, D2 = 0, full = 0, n = 0; for (let d = x0; d <= x1 && d <= t0; d = addDays(d, 1)) { const x = by[d]?.[k]; if (!x || !x.total) continue; n++; T2 += x.total; D2 += x.done || 0; if ((x.done || 0) >= x.total) full++; } return { p: T2 ? D2 / T2 * 100 : null, full, n }; };
   const ms = monthsOf(a, b);
-  const row = (label, k) => { const all = stat(k, a, b); return `<div class="st-row"><span class="st-l">${label}</span><b class="st-big">${all.p == null ? '—' : Math.round(all.p) + '%'}</b><span class="st-ms">${ms.map(m => { const x = stat(k, m + '-01', monthEnd(m)); return `<span title="${x.n} dia(s) registrados · ${x.full} completos"><small>${mesCurto(m)}</small><i class="st-b"><u style="height:${x.p || 0}%"></u></i><em>${x.p == null ? '—' : Math.round(x.p) + '%'}</em></span>`; }).join('')}</span><small class="st-f">${all.full} dia(s)<br>completos</small></div>`; };
+  const row = (label, k) => { const all = stat(k, a, b); return `<div class="st-two st-seq"><div class="st-kv"><small><b>${label}</b></small><b>${all.p == null ? '—' : Math.round(all.p) + '%'}</b><small>${all.full} dia(s) completos</small></div><div style="flex:1">${ms.map(m => { const x = stat(k, m + '-01', monthEnd(m)); return `<div class="pw-row sq-row" title="${x.n} dia(s) registrados · ${x.full} completos"><span>${mesCurto(m)}</span><i class="pw-b"><u style="width:${x.p || 0}%"></u></i><b>${x.p == null ? '—' : Math.round(x.p) + '%'}</b></div>`; }).join('')}</div></div>`; };
   return card('sequencia', row('Rotina', 'today') + row('Casa', 'house'), { span, title: T });
 }
 function pixelTriCard(a, b, span = 's12') {
@@ -1642,9 +1642,13 @@ function postalTriCard(a, b, span = 's12') {
   const S = D.postal, T = 'Postal · trimestre'; if (!S) return card('postal', errOf('postal') || empty('Carregando…'), { span, title: T });
   const ex = (S.experiences || []).filter(e => !e.deleted && e.date >= a && e.date <= b), done = ex.filter(e => e.status === 'Realizada');
   const rated = done.filter(e => e.rating && !isNaN(+e.rating)), avg = rated.length ? sum(rated.map(e => +e.rating)) / rated.length : null;
-  const best = [...rated].sort((x, y) => +y.rating - +x.rating)[0], rest = done.filter(e => e.category === 'Restaurantes').length;
+  const rest = done.filter(e => e.category === 'Restaurantes').length;
   const trips = (S.trips || []).filter(t => !t.deleted && t.end >= a && t.start <= b);
-  return card('postal', `<div class="kv kv3" style="margin-top:0"><div><small>Visitados</small><b>${done.length}</b></div><div><small>Restaurantes</small><b>${rest}</b></div><div><small>Nota média</small><b>${avg != null ? '★ ' + avg.toFixed(1).replace('.', ',') : '—'}</b></div></div><div style="margin-top:8px">${best ? `<span class="tag ok">Melhor: ${esc(best.name)} · ★ ${esc(best.rating)}</span>` : ''}${ex.length - done.length ? `<span class="tag">${ex.length - done.length} planejado(s)</span>` : ''}${trips.map(t => `<span class="tag">✈️ ${esc(t.name)}</span>`).join('')}</div>`, { span, title: T });
+  const top = [...rated].sort((x, y) => +y.rating - +x.rating || (y.photos?.length ? 1 : 0) - (x.photos?.length ? 1 : 0)).slice(0, 4);
+  const tile = e => { const l = Array.isArray(e.photos) ? e.photos : [], v = l[+e.cover || 0] || l[0], id = v && /^drive:/.test(v) ? driveId(v) : '', u = v && !id ? safeUrl(v) : '';
+    return `<a class="pw-post" href="${esc(APPS.postal.url)}" target="_blank" rel="noopener"><span class="pw-ph">${id ? `<img data-drive="${esc(id)}" alt="">` : u ? `<img src="${esc(u)}" alt="">` : `<span style="font-size:24px">${e.category === 'Restaurantes' ? '🍽️' : '📍'}</span>`}<em class="pt-star">★ ${esc(e.rating)}</em></span><b>${esc(e.name)}</b><small>${esc(br(e.date))}${e.category ? ' · ' + esc(e.category) : ''}</small></a>`; };
+  if (top.some(e => (e.photos || []).some(v => /^drive:/.test(v)))) setTimeout(hydratePhotos, 0);
+  return card('postal', `<div class="kv kv3" style="margin-top:0"><div><small>Visitados</small><b>${done.length}</b></div><div><small>Restaurantes</small><b>${rest}</b></div><div><small>Nota média</small><b>${avg != null ? '★ ' + avg.toFixed(1).replace('.', ',') : '—'}</b></div></div>${top.length ? `<div class="agday" style="margin-top:12px">Mais bem avaliadas</div><div class="pw-grid cmp pt-top">${top.map(tile).join('')}</div>` : ''}<div style="margin-top:8px">${ex.length - done.length ? `<span class="tag">${ex.length - done.length} planejado(s)</span>` : ''}${trips.map(t => `<span class="tag">✈️ ${esc(t.name)}</span>`).join('')}</div>`, { span, title: T });
 }
 function penduloTriCard(a, b, span = 's6') {
   const T = 'Pêndulo · trimestre'; if (!D.ciclos) return card('pendulo', errOf('ciclos') || empty('Carregando…'), { span, title: T });
@@ -1680,7 +1684,7 @@ function viewMes() {
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
   let extra = '';
-  if (v === 'trimestre') extra = safe(rodaCard, a, b, 's6') + safe(ringSemana, a, b, true, 's6') + safe(midiaNumCard, a, b) + safe(bolsoTriCard, a, b) + safe(fichTriCard, a, b) + safe(mareTriCard, a, b) + safe(penduloTriCard, a, b) + `<div class="s6 colstack">${safe(seqTriCard, a, b)}${safe(pixelTriCard, a, b)}${safe(postalTriCard, a, b)}</div>` + safe(cultivoCard, a, b);
+  if (v === 'trimestre') extra = safe(rodaCard, a, b, 's6') + safe(ringSemana, a, b, true, 's6') + safe(midiaNumCard, a, b) + safe(bolsoTriCard, a, b) + safe(fichTriCard, a, b) + safe(mareTriCard, a, b) + safe(penduloTriCard, a, b) + `<div class="s6 colstack">${safe(seqTriCard, a, b)}${safe(pixelTriCard, a, b)}</div>` + safe(postalTriCard, a, b, 's6') + safe(cultivoCard, a, b, 's6');
   if (v === 'ano') extra = safe(maratonaCard, a, b) + safe(postalCard, a, b) + safe(acervoAno);
   return `<div class="grid">${safe(heroLongo, v, a, b)}${safe(piaoCard, piaoKey(v, ref), 's4')}
   ${safe(todoistCard, v, a, b, 's12')}${extra}</div>`;
