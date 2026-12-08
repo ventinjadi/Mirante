@@ -1456,9 +1456,9 @@ function viewMes() {
   ${safe(pipocaMonthCard, a, b, 's3 mrowm')}${safe(maratonaMonthCard, a, b, 's3 mrowm')}${podCard('prosa', a, b, true, 's3 mrowm')}${podCard('diva', a, b, true, 's3 mrowm')}
   ${safe(estanteMonthCard, a, b, 's4 mrowm')}${safe(vitrolaMonthCard, a, b, 's4 mrowm')}${safe(ensaioMonthCard, a, b, 's4 mrowm')}
   ${safe(bolsoMonthCard, a, b)}${safe(pixelMonthCard, a, b)}${safe(fichCard, r, 's4', [a, b])}
+  ${safe(penduloCard, a, b)}${safe(mareMonthCard, a, b, 's4')}${safe(sequenciaMonthCard, a, b, 's4')}
   ${safe(pautaWeekCard, a, 's6', b)}${safe(camarimWeekCard, a, 's6', b)}
-  ${safe(mareMonthCard, a, b, 's6')}${safe(sequenciaMonthCard, a, b, 's6')}
-  ${safe(garimpoCard, a, b)}${safe(penduloCard, a, b)}</div>`;
+  ${spanAs(safe(garimpoCard, a, b), 's12')}</div>`;
 }
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
