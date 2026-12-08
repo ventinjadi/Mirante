@@ -975,15 +975,18 @@ async function vitSwap(week, cur) {
   writeCache(); render();
 }
 let etqBusy = false, ETQ_DONE = [];
-function etiquetaCard() {
+function etiquetaCard(a, b) {
   const S = D.etiqueta; if (!S) return card('etiqueta', errOf('etiqueta') || empty('Carregando…'));
   const prod = Object.fromEntries((S.products || []).map(p => [p.id, p]));
   const list = [...(S.list || []).map(i => ({ ...i, p: prod[i.product] })), ...ETQ_DONE.filter(x => !(S.list || []).some(i => i.id === x.id)).map(i => ({ ...i, p: prod[i.product], bought: true }))].filter(i => i.p);
-  if (!list.length) return card('etiqueta', empty('Sua lista de compras está vazia.'), { title: 'Etiqueta · comprar' });
+  if (!list.length && !a) return card('etiqueta', empty('Sua lista de compras está vazia.'), { title: 'Etiqueta · comprar' });
   const cats = [...new Set(list.map(i => i.p.category || 'Outros'))];
   const row = i => `<label class="task${i.bought ? ' done' : ''}"><input type="checkbox" data-act="${i.bought ? 'etq-undo' : 'etq-buy'}" data-id="${esc(i.id)}"${i.bought ? ' checked' : ''}${etqBusy ? ' disabled' : ''}><span class="t"><b>${esc(i.p.name)}</b><small>${esc([i.p.brand, i.note].filter(Boolean).join(' · '))}${i.bought ? (i.p.brand || i.note ? ' · ' : '') + 'comprado' : ''}</small></span><span class="est">${fmt(i.qty)}×</span></label>`;
   const left = list.filter(i => !i.bought).length;
-  return card('etiqueta', cats.map(c => `<div class="agday">${esc(c)}</div><div class="tasks">${list.filter(i => (i.p.category || 'Outros') === c).sort((x, y) => !!x.bought - !!y.bought).map(row).join('')}</div>`).join('') + `<p class="muted" style="font-size:12px;margin:8px 0 0">${left ? left + ' item(ns) para comprar' : 'Tudo comprado ✓'}</p>`, { title: 'Etiqueta · comprar' });
+  const bought = a ? (S.prices || []).filter(p => p && p.kind === 'Compra' && !p.historicalOnly && p.day >= a && p.day <= b) : [];
+  const nBought = new Set([...bought.map(p => p.product), ...ETQ_DONE.map(i => i.product)]).size, spent = sum(bought.map(p => +p.total || 0));
+  const kvH = a ? `<div class="kv kv3" style="margin-top:0;margin-bottom:10px"><div><small>A comprar</small><b>${left}</b></div><div><small>Comprados</small><b>${nBought}</b></div><div><small>Gasto</small><b>${spent ? brl(Math.round(spent * 100)) : '—'}</b></div></div>` : '';
+  return card('etiqueta', kvH + cats.map(c => `<div class="agday">${esc(c)}</div><div class="tasks">${list.filter(i => (i.p.category || 'Outros') === c).sort((x, y) => !!x.bought - !!y.bought).map(row).join('')}</div>`).join('') + `<p class="muted" style="font-size:12px;margin:8px 0 0">${left ? left + ' item(ns) para comprar' : 'Tudo comprado ✓'}</p>`, { title: 'Etiqueta · comprar' });
 }
 async function etqToggle(id, buy) {
   if (etqBusy) return; etqBusy = true;
@@ -1011,7 +1014,9 @@ function postalCard(a, b, span = 's4') {
   const y = a.slice(0, 4), goals = (S.goals || []).filter(g => String(g.year) === y);
   const ph = e => { const l = Array.isArray(e.photos) ? e.photos : [], v = l[+e.cover || 0] || l[0]; if (!v) return ''; const id = /^drive:/.test(v) ? driveId(v) : ''; const u = id ? '' : safeUrl(v); return id || u ? `<span class="pph"><img ${id ? `data-drive="${esc(id)}"` : `src="${esc(u)}"`} alt="" loading="lazy">${l.length > 1 ? `<i>${l.length}</i>` : ''}</span>` : ''; };
   const li = e => `<div class="li pli">${ph(e) || `<span class="pph none">${e.category === 'Restaurantes' ? '🍽️' : '📍'}</span>`}<span class="t"><b>${esc(e.name)}</b><small>${esc([e.category, e.place].filter(Boolean).join(' · '))}</small>${e.status === 'Realizada' && e.rating ? `<small class="prate">★ ${esc(e.rating)}</small>` : ''}</span><span class="r">${esc(brDay(e.date))}${e.time ? '<br>' + esc(e.time) : ''}</span></div>`;
-  let h = wk.length ? `<div class="list">${wk.map(li).join('')}</div>` : empty('Nenhuma experiência nesta semana.');
+  const done = wk.filter(e => e.status === 'Realizada'), cats = {}; done.forEach(e => { const c = e.category || 'Outros'; cats[c] = (cats[c] || 0) + 1; });
+  let h = `<div class="kv kv3" style="margin-top:0"><div><small>Visitados</small><b>${done.length}</b></div><div><small>Planejados</small><b>${wk.length - done.length}</b></div><div><small>Tipos</small><b>${Object.keys(cats).length}</b></div></div>${Object.keys(cats).length ? `<div style="margin:8px 0 4px">${Object.entries(cats).sort((x, y) => y[1] - x[1]).map(([c, n]) => `<span class="tag">${c === 'Restaurantes' ? '🍽️' : '📍'} ${esc(c)} · ${n}</span>`).join('')}</div>` : ''}`;
+  h += wk.length ? `<div class="list" style="margin-top:8px">${wk.map(li).join('')}</div>` : empty('Nenhuma experiência nesta semana.');
   if (next.length) h += `<div class="agday" style="margin-top:12px">Próximas</div><div class="list">${next.map(li).join('')}</div>`;
   if (trips.length) h += `<div class="agday" style="margin-top:12px">Viagens</div><div class="list">${trips.map(t => `<div class="li"><span style="font-size:18px">✈️</span><span class="t"><b>${esc(t.name)}</b><small>${esc(t.destination || '')}</small></span><span class="r">${br(t.start)}${t.end !== t.start ? '–' + br(t.end) : ''}</span></div>`).join('')}</div>`;
   if (/data-drive=/.test(h)) setTimeout(hydratePhotos, 0);
@@ -1073,7 +1078,9 @@ function pulsoCard(a, span = 's4') {
   const occ = (D.cuidadoOcc || []).filter(r => r.kind === 'occurrence' && !r.data?.end && r.day <= b).map(r => ({ src: 'cuidado', name: r.data?.name || 'Ocorrência', date: r.day, sub: [r.data?.category, r.data?.region].filter(Boolean).join(' · '), pain: r.data?.pain }));
   const cnd = [...cond.map(x => ({ src: 'pulso', name: x.name, date: x.date, sub: x.notes ? String(x.notes).slice(0, 60) : '', status: x.status })), ...occ].sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')));
   const condH = cnd.length ? `<div class="agday" style="margin-top:12px">🩹 Condições e machucados</div><div class="list">${cnd.map(x => `<a class="li" href="${esc(APPS[x.src].url)}" target="_blank" rel="noopener"><span class="t"><b>${esc(x.name)}</b><small>${esc([x.sub, x.date ? 'desde ' + br(x.date) : ''].filter(Boolean).join(' · '))}</small></span><span class="r">${x.status ? `<span class="tag ${STC[x.status] || ''}">${esc(x.status)}</span>` : ''}${x.pain !== undefined && x.pain !== '' && x.pain != null ? `<span class="tag ${+x.pain >= 6 ? 'bad' : +x.pain >= 3 ? 'warn' : ''}">dor ${esc(x.pain)}/10</span>` : ''}<small class="srcchip">${x.src === 'pulso' ? 'Pulso' : 'Cuidado'}</small></span></a>`).join('')}</div>` : '';
-  const body = (ag ? `<div class="agday" style="margin-top:0">📅 Consultas e exames</div>${ag}` : '') + trH + supH + condH;
+  const newW = cnd.filter(x => x.date >= a && x.date <= b).length, apW = all.filter(x => x.d >= a && x.d <= b).length;
+  const kvH = `<div class="kv kv3" style="margin-top:0;margin-bottom:10px" title="Condições e machucados ativos · novos nesta semana · consultas e exames nesta semana"><div><small>Ativos 🩹</small><b>${cnd.length}</b></div><div><small>Novos</small><b>${newW}</b></div><div><small>Consultas</small><b>${apW}</b></div></div>`;
+  const body = kvH + (ag ? `<div class="agday" style="margin-top:0">📅 Consultas e exames</div>${ag}` : '') + trH + supH + condH;
   return card('pulso', body || empty('Nada marcado no Pulso.'), { span, title: 'Pulso · saúde' });
 }
 function pautaCard(r, span = 's4') {
@@ -1126,8 +1133,7 @@ function viewSemana() {
   ${safe(bolsoWeekCard, a, 's3')}${safe(pixelWeekCard, a, 's3')}${safe(acervoWeekCard, a, 's3')}${quickSemana()}
   ${agendaCard(a, b, { span: 's4', picker: true })}${safe(sequenciaWeekCard, a, 's4')}${safe(mareWeekCard, a, 's4')}
   ${safe(pautaWeekCard, a, 's6')}${safe(camarimWeekCard, a, 's6')}
-  ${safe(podioCard, a, b, 's6')}${spanAs(safe(etiquetaCard), 's6')}
-  ${safe(postalCard, a, b, 's6')}${safe(pulsoCard, a, 's6')}</div>`;
+  ${spanAs(safe(etiquetaCard, a, b), 's4')}${safe(pulsoCard, a, 's4')}${safe(postalCard, a, b, 's4')}</div>`;
 }
 /* troca a largura de um cartão já pronto (para cartões sem parâmetro de largura) */
 const spanAs = (html, span) => String(html).replace(/^(\s*<section class="card )s\d+/, '$1' + span);
