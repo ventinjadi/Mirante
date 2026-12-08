@@ -1122,12 +1122,18 @@ function viewSemana() {
   return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
   ${safe(todoistCard, 'semana', a, b, 's12')}
   ${safe(maratonaWeekCard, a, 's3 mrow')}${safe(pipocaWeekCard, a, 's3 mrow')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
+  ${safe(ensaioWeekCard, a, 's3')}${safe(fichCard, r, 's3')}${safe(estanteWeekCard, a, 's3')}${spanAs(safe(vitrolaCard, a), 's3')}
+  ${safe(bolsoWeekCard, a, 's3')}${safe(pixelWeekCard, a, 's3')}${safe(acervoWeekCard, a, 's3')}${quickSemana()}
   ${agendaCard(a, b, { span: 's4', picker: true })}${safe(sequenciaWeekCard, a, 's4')}${safe(mareWeekCard, a, 's4')}
-  ${safe(bolsoWeekCard, a)}${safe(etiquetaCard)}${safe(podioCard, a, b, 's4')}
-  ${safe(pixelWeekCard, a, 's4')}${safe(estanteWeekCard, a, 's4')}${safe(vitrolaCard, a)}
-  ${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}${safe(postalCard, a, b)}
   ${safe(pautaWeekCard, a, 's6')}${safe(camarimWeekCard, a, 's6')}
-  ${safe(ensaioWeekCard, a, 's6')}${safe(pulsoCard, a, 's6')}</div>`;
+  ${safe(podioCard, a, b, 's6')}${spanAs(safe(etiquetaCard), 's6')}
+  ${safe(postalCard, a, b, 's6')}${safe(pulsoCard, a, 's6')}</div>`;
+}
+/* troca a largura de um cartão já pronto (para cartões sem parâmetro de largura) */
+const spanAs = (html, span) => String(html).replace(/^(\s*<section class="card )s\d+/, '$1' + span);
+function quickSemana() {
+  const q = [['podio', 'Abrir o Pódio', 't-peach'], ['pendulo', 'Abrir o Pêndulo', 't-lilac'], ['etiqueta', 'Abrir o Etiqueta', 't-mint']];
+  return `<section class="card s3"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick quick1">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
 }
 
 /* ---------- MÊS e períodos longos ---------- */
