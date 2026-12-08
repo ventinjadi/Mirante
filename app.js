@@ -950,10 +950,11 @@ function ringSemana(a, b, month = false, span = 's4') {
   const body = rows.map(([e, n, c, f]) => {
     let ok = 0;
     const dots = days.map(d => { if (d > t0) return `<i class="fut" title="${esc(brDay(d))}"></i>`; let v = null; try { v = f(d); } catch { } if (v != null && v >= 1) ok++; const cls = v == null ? 'nd' : v >= 1 ? 'ok' : v >= .6 ? 'half' : 'low'; return `<i class="${cls}" title="${esc(brDay(d))}${v == null ? ' · sem registro' : n === 'Déficit' ? (v >= 1 ? ' · em déficit' : ' · sem déficit') : ' · ' + Math.round(v * 100) + '%'}"></i>`; }).join('');
+    if (month && days.length > 200) { const byM = {}; let okD = 0; days.forEach(d => { const o = (byM[d.slice(0, 7)] ||= { n: 0, ok: 0 }); if (d > t0) return; let v = null; try { v = f(d); } catch { } o.n++; if (v != null && v >= 1) { o.ok++; okD++; } }); return `<div class="wdq wdy" style="--c:${c}"><div class="wdq-hd"><span class="wd-l">${e} ${n}</span><span class="wd-n"><b>${okD}</b> de ${days.filter(d => d <= t0).length} dias</span></div><span class="wdy-ms">${Object.entries(byM).map(([m, o]) => `<span title="${esc(MES[+m.slice(5) - 1])}: ${o.ok} de ${o.n} dias"><i class="${o.n ? '' : 'fut'}"><u style="height:${o.n ? o.ok / o.n * 100 : 0}%"></u></i><small>${MES[+m.slice(5) - 1].slice(0, 1).toUpperCase()}</small></span>`).join('')}</span></div>`; }
     if (month && days.length > 31) { const arr = dots.match(/<i[^>]*><\/i>/g) || [], byM = {}; days.forEach((d, i) => (byM[d.slice(0, 7)] ||= []).push(arr[i])); return `<div class="wdq" style="--c:${c}"><div class="wdq-hd"><span class="wd-l">${e} ${n}</span><span class="wd-n"><b>${ok}</b> de ${days.filter(d => d <= t0).length} dias</span></div><span class="wdq-ms">${Object.entries(byM).map(([m, l]) => `<span class="wdq-m"><small>${MES[+m.slice(5) - 1].slice(0, 3)}</small><span class="wd-dots">${l.join('')}</span></span>`).join('')}</span></div>`; }
     return `<div class="wd-row" style="--c:${c}"><span class="wd-l">${e} ${n}</span><span class="wd-dots">${dots}</span><span class="wd-n">${ok}/${days.filter(d => d <= t0).length}</span></div>`;
   }).join('');
-  if (month) return `<section class="card ${span} wdm${days.length > 31 ? ' wdmq' : ''}"><h2 style="margin-bottom:10px">${days.length > 31 ? 'Metas do trimestre' : 'Metas do mês'}</h2>${body}<p class="muted" style="font-size:11px;margin:8px 0 0">Cada bolinha é um dia · cheia = bateu a meta · o número à direita conta os dias ${days.length > 31 ? 'do trimestre' : 'do mês'} que já passaram</p></section>`;
+  if (month) return `<section class="card ${span} wdm${days.length > 31 ? ' wdmq' : ''}"><h2 style="margin-bottom:10px">Metas do ${perName(a, b)}</h2>${body}<p class="muted" style="font-size:11px;margin:8px 0 0">${days.length > 200 ? 'Cada coluna é um mês · quanto mais cheia, mais dias você bateu a meta' : 'Cada bolinha é um dia · cheia = bateu a meta'} · o número à direita conta os dias do ${perName(a, b)} que já passaram</p></section>`;
   return `<section class="card s4"><h2 style="margin-bottom:10px">Metas da semana</h2><div class="wd-row wd-head"><span class="wd-l"></span><span class="wd-dots">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((x, i) => `<b class="${days[i] === t0 ? 'today' : ''}">${x}</b>`).join('')}</span><span class="wd-n"></span></div>${body}<p class="muted" style="font-size:11px;margin:8px 0 0">Sono ${hm(sleepGoal)} · passos ${fmt(STEPS_GOAL)} · água da meta do Gota · déficit pelo Pulso</p></section>`;
 }
 function podioCard(a, b, span = 's7') {
@@ -1363,15 +1364,15 @@ function rodaCard(a, b, span = 's12') {
   const qOf = d => d.slice(0, 4) + '-T' + (Math.floor((+d.slice(5, 7) - 1) / 3) + 1), q = qOf(a);
   const revs = [...(S.reviews || [])].filter(r => r && r.q && r.scores).sort((x, y) => x.q < y.q ? -1 : 1);
   let r = [...revs].reverse().find(x => x.q < q), own = false;
-  if (!r) { r = revs.find(x => x.q === q); own = !!r; }
-  if (!r) return card('piao', empty('Ainda não há revisão da roda da vida no Pião antes deste trimestre.'), { span, title: T });
+  if (!r) { const qb = qOf(b); r = [...revs].reverse().find(x => x.q >= q && x.q <= qb); own = !!r; }
+  if (!r) return card('piao', empty('Ainda não há revisão da roda da vida no Pião antes deste ' + perName(a, b) + '.'), { span, title: T });
   const prev = [...revs].reverse().find(x => x.q < r.q);
   const areas = (S.areas || []).filter(x => !x.off), imp = id => r.importance?.[id] ?? 3;
   let w = 0, t = 0; areas.forEach(x => { const v = r.scores[x.id]; if (typeof v !== 'number') return; const i = r.importance ? imp(x.id) : 1; w += i; t += i * v; });
   const avg = w ? t / w : null, qLab = x => +x.slice(-1) + 'º trimestre ' + x.slice(0, 4);
   const sorted = areas.filter(x => typeof r.scores[x.id] === 'number').sort((x, y) => r.scores[y.id] - r.scores[x.id]);
   const list = sorted.map(x => { const v = r.scores[x.id], pv = prev?.scores?.[x.id], dd = typeof pv === 'number' ? v - pv : null; return `<div class="rd-row"><span class="dot" style="background:${esc(x.color)}"></span><span class="rd-n">${esc(x.name)}${r.notes?.[x.id] ? `<small>${esc(r.notes[x.id])}</small>` : ''}</span><b>${v}</b><i class="${dd > 0 ? 'up' : dd < 0 ? 'down' : ''}">${dd == null || dd === 0 ? '' : (dd > 0 ? '+' : '') + dd}</i></div>`; }).join('');
-  const head = `<div class="rd-head"><div><small>${own ? 'Revisão deste trimestre (não há uma anterior)' : 'Ponto de partida: revisão do ' + esc(qLab(r.q))}${r.date ? ' · feita em ' + esc(br(r.date)) : ''}</small><b>${avg != null ? avg.toFixed(1).replace('.', ',') : '—'}</b><span>${r.importance ? 'média pelo que importa' : 'de média'}</span></div>${prev ? `<small class="muted">tracejado: ${esc(qLab(prev.q))}</small>` : ''}</div>`;
+  const head = `<div class="rd-head"><div><small>${own ? 'Revisão deste ' + perName(a, b) + ' (não há uma anterior)' : 'Ponto de partida: revisão do ' + esc(qLab(r.q))}${r.date ? ' · feita em ' + esc(br(r.date)) : ''}</small><b>${avg != null ? avg.toFixed(1).replace('.', ',') : '—'}</b><span>${r.importance ? 'média pelo que importa' : 'de média'}</span></div>${prev ? `<small class="muted">tracejado: ${esc(qLab(prev.q))}</small>` : ''}</div>`;
   return card('piao', `<div class="rd">${head}<div class="rd-body"><div class="rd-wheel">${rodaSvg(areas, r.scores, prev?.scores)}</div><div class="rd-list">${list}</div></div></div>`, { span, title: T });
 }
 function cultivoCard(a, b, span = 's12') {
@@ -1564,11 +1565,15 @@ function midiaNumCard(a, b, span = 's12') {
   if (D.ensaio) { const it = rowsP(D.ensaio).filter(x => x.title && x._id !== 'settings'), rd = it.filter(x => x.status === 'done' && inR(x.completed)); out.push(tile('ensaio', [[rd.length, 'textos lidos'], [sum(rd.map(x => Number(x.minutes) || 0)), 'min de leitura']])); }
   return `<section class="card ${span}"><div class="hd"><h2>Mídias em números</h2><span class="muted mn-per">${br(a)} – ${br(b)}</span></div><div class="mn-grid">${out.join('')}</div></section>`;
 }
-/* ---------- resumos do trimestre ---------- */
+/* ---------- resumos do trimestre, semestre e ano ---------- */
+const perName = (a, b) => { const n = monthsOf(a, b).length; return n > 6 ? 'ano' : n > 3 ? 'semestre' : n > 1 ? 'trimestre' : 'mês'; };
+// barras verticais por mês, para quando o período tem muitos meses
+const colBars = (items, color) => `<div class="cb-g">${items.map(x => `<span title="${esc(x.tip || '')}"><em>${x.txt ?? ''}</em><i>${(x.bars || [[x.p, color]]).map(([p, c]) => `<u style="height:${Math.max(0, Math.min(100, p || 0))}%;background:${c}"></u>`).join('')}</i><small>${esc(x.lab)}</small></span>`).join('')}</div>`;
+const longP = (a, b) => monthsOf(a, b).length > 6;
 const monthsOf = (a, b) => { const o = []; for (let m = a.slice(0, 7); m <= b.slice(0, 7);) { o.push(m); const [y, mm] = m.split('-').map(Number); m = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, '0')}`; } return o; };
 const mesCurto = m => MES[+m.slice(5) - 1].slice(0, 3).replace(/^./, c => c.toUpperCase());
 function bolsoTriCard(a, b, span = 's4') {
-  const S = D.bolso, T = 'Bolso · trimestre'; if (!S) return card('bolso', errOf('bolso') || empty('Carregando…'), { span, title: T });
+  const S = D.bolso, T = 'Bolso · ' + perName(a, b); if (!S) return card('bolso', errOf('bolso') || empty('Carregando…'), { span, title: T });
   const tx = (S.tx || []).filter(t => t && !t.deleted && typeof t.date === 'string' && t.date >= a && t.date <= b);
   const exp = tx.filter(t => t.kind === 'expense'), inc = tx.filter(t => t.kind === 'income'), out = sum(exp.map(t => +t.amount || 0)), inn = sum(inc.map(t => +t.amount || 0));
   const ms = monthsOf(a, b).map(m => ({ m, out: sum(exp.filter(t => t.date.startsWith(m)).map(t => +t.amount || 0)), inn: sum(inc.filter(t => t.date.startsWith(m)).map(t => +t.amount || 0)) }));
@@ -1576,28 +1581,30 @@ function bolsoTriCard(a, b, span = 's4') {
   const cats = {}; exp.forEach(t => { const c = t.category || 'Outros'; cats[c] = (cats[c] || 0) + (+t.amount || 0); });
   const top = Object.entries(cats).sort((x, y) => y[1] - x[1]).slice(0, 4), ub = sum(exp.filter(t => UBER_RE.test(t.desc || '')).map(t => +t.amount || 0));
   const kv = `<div class="kv kv3 kvm" style="margin-top:0"><div><small>Entrou</small><b>${brl(inn)}</b></div><div><small>Saiu</small><b>${brl(out)}</b></div><div><small>Saldo</small><b style="color:${inn - out >= 0 ? '#4f8a5f' : '#d0582f'}">${brl(inn - out)}</b></div></div>`;
-  const mH = `<div class="agday" style="margin-top:12px">Mês a mês</div>` + ms.map(x => `<div class="tb-m"><span>${mesCurto(x.m)}</span><span class="tb-bars"><i style="width:${x.inn / mx * 100}%;background:#9cc8a6"></i><i style="width:${x.out / mx * 100}%;background:#e3a37f"></i></span><b style="color:${x.inn - x.out >= 0 ? '#4f8a5f' : '#d0582f'}">${brl(x.inn - x.out)}</b></div>`).join('') + `<small class="muted">verde = entrou · laranja = saiu · à direita, o saldo</small>`;
+  const mH = longP(a, b) ? `<div class="agday" style="margin-top:12px">Mês a mês</div>` + colBars(ms.map(x => ({ lab: mesCurto(x.m).slice(0, 1), tip: `${mesCurto(x.m)}: entrou ${brl(x.inn)} · saiu ${brl(x.out)}`, bars: [[x.inn / mx * 100, '#9cc8a6'], [x.out / mx * 100, '#e3a37f']] }))) + `<small class="muted">verde = entrou · laranja = saiu</small>` :
+    `<div class="agday" style="margin-top:12px">Mês a mês</div>` + ms.map(x => `<div class="tb-m"><span>${mesCurto(x.m)}</span><span class="tb-bars"><i style="width:${x.inn / mx * 100}%;background:#9cc8a6"></i><i style="width:${x.out / mx * 100}%;background:#e3a37f"></i></span><b style="color:${x.inn - x.out >= 0 ? '#4f8a5f' : '#d0582f'}">${brl(x.inn - x.out)}</b></div>`).join('') + `<small class="muted">verde = entrou · laranja = saiu · à direita, o saldo</small>`;
   const cH = top.length ? `<div class="agday" style="margin-top:12px">Onde mais gastei</div>` + top.map(([c, v]) => `<div class="pxrow"><span>${esc(c)}</span><b>${brl(v)}</b></div>`).join('') + (ub ? `<div class="pxrow"><span>🚗 Uber e corridas</span><b>${brl(ub)}</b></div>` : '') : '';
   return card('bolso', kv + mH + cH, { span, title: T });
 }
 function fichTriCard(a, b, span = 's4') {
-  const T = 'Fichário · trimestre'; if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span, title: T });
+  const T = 'Fichário · ' + perName(a, b); if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span, title: T });
   const F = fich(), inR = x => x && x >= a && x <= b;
   const top = id => { let t = F.topics.find(x => x.id === id), n = 0; while (t && t.parent && n++ < 8) { const p2 = F.topics.find(x => x.id === t.parent); if (!p2) break; t = p2; } return t; };
   const ts = (F.F.tasks || []).filter(t => inR(t.day) || inR(t.due) || (!t.day && !t.due && t.week && t.week <= b && addDays(t.week, 6) >= a));
-  if (!ts.length) return card('fichario', empty('Nenhuma tarefa planejada neste trimestre.'), { span, title: T });
+  if (!ts.length) return card('fichario', empty('Nenhuma tarefa planejada neste ' + perName(a, b) + '.'), { span, title: T });
   const done = ts.filter(t => t.done).length, g = {};
   ts.forEach(t => { const r = top(t.topic), k = r?.id || '_'; (g[k] ||= { t: r, n: 0, ok: 0 }).n++; if (t.done) g[k].ok++; });
   const when = t => t.day || t.due || t.week || '';
   const ms = monthsOf(a, b).map(m => { const l = ts.filter(t => when(t).startsWith(m)); return { m, n: l.length, ok: l.filter(t => t.done).length }; });
   const areas = Object.values(g).sort((x, y) => y.n - x.n);
   const head = `<div class="kv kv3" style="margin-top:0"><div><small>Planejadas</small><b>${ts.length}</b></div><div><small>Concluídas</small><b>${done}</b></div><div><small>Feito</small><b>${Math.round(pct(done, ts.length))}%</b></div></div>`;
-  const mH = `<div class="agday" style="margin-top:12px">Mês a mês</div>` + ms.map(x => `<div class="pxrow"><span>${mesCurto(x.m)}</span><b>${x.ok}/${x.n}</b></div>${bar(pct(x.ok, x.n))}`).join('');
+  const mH = longP(a, b) ? `<div class="agday" style="margin-top:12px">Mês a mês</div>` + colBars(ms.map(x => ({ lab: mesCurto(x.m).slice(0, 1), p: pct(x.ok, x.n), txt: x.n ? x.ok : '', tip: `${mesCurto(x.m)}: ${x.ok} de ${x.n}` })), 'var(--sage)') :
+    `<div class="agday" style="margin-top:12px">Mês a mês</div>` + ms.map(x => `<div class="pxrow"><span>${mesCurto(x.m)}</span><b>${x.ok}/${x.n}</b></div>${bar(pct(x.ok, x.n))}`).join('');
   const aH = `<div class="agday" style="margin-top:12px">Por área</div>` + areas.map(x => `<div class="pxrow"><span><span class="fa-dot" style="display:inline-block;background:${esc(x.t?.color || '#8c716a')}"></span> ${esc(x.t?.name || 'Sem área')}</span><b>${x.ok}/${x.n}${x.ok === x.n ? ' ✓' : ''}</b></div><div class="bar" style="margin:2px 0 6px"><i style="width:${pct(x.ok, x.n)}%;background:${esc(x.t?.color || '#8c716a')}"></i></div>`).join('');
   return card('fichario', head + mH + aH, { span, title: T });
 }
 function mareTriCard(a, b, span = 's4') {
-  const T = 'Maré · trimestre'; if (D.emo == null && D.well == null) return card('mare', errOf('emo', 'well') || empty('Carregando…'), { span, title: T });
+  const T = 'Maré · ' + perName(a, b); if (D.emo == null && D.well == null) return card('mare', errOf('emo', 'well') || empty('Carregando…'), { span, title: T });
   const t0 = today(), fams = {}, H = { great: 5, ok: 4, 'so-so': 3, bad: 2, 'very-bad': 1 }, acc = { health: [] }; let anx = 0, conf = 0, reg = 0;
   Object.keys(MARE_SCALE).forEach(k => acc[k] = []);
   const dot = d => {
@@ -1613,7 +1620,7 @@ function mareTriCard(a, b, span = 's4') {
     return f ? `<i style="background:${f[1]}" title="${esc(brDay(d))} · ${esc(es.map(y => y.specific || y.group_name || MARE_FAM[y.family]?.[0]).join(', '))}"></i>` : `<i class="nd" title="${esc(brDay(d))} · sem registro"></i>`;
   };
   const byM = {}; for (let d = a; d <= b; d = addDays(d, 1)) (byM[d.slice(0, 7)] ||= []).push(dot(d));
-  const dots = `<div class="wdq wdq2"><span class="wdq-ms">${Object.entries(byM).map(([m, l]) => `<span class="wdq-m"><small>${mesCurto(m)}</small><span class="wd-dots">${l.join('')}</span></span>`).join('')}</span></div>`;
+  const dots = `<div class="wdq${monthsOf(a, b).length <= 3 ? ' wdq2' : ''}"><span class="wdq-ms">${Object.entries(byM).map(([m, l]) => `<span class="wdq-m"><small>${mesCurto(m)}</small><span class="wd-dots">${l.join('')}</span></span>`).join('')}</span></div>`;
   const avg = l => l.length ? sum(l) / l.length : null;
   const sc = [['Saúde', avg(acc.health), ['#d56b76', '#e49670', '#e4c17c', '#99ce9c', '#57ad82']], ...Object.entries(MARE_SCALE).map(([k, [n, c]]) => [n, avg(acc[k]), c])];
   const scH = `<div class="agday" style="margin-top:12px">Notas médias (de 1 a 5)</div>` + sc.map(([n, v, c]) => `<div class="tm-s"><span>${esc(n)}</span><i class="tm-b"><u style="width:${v ? v / 5 * 100 : 0}%;background:${v ? c[Math.round(v) - 1] : 'transparent'}"></u></i><b>${v ? v.toFixed(1).replace('.', ',') : '—'}</b></div>`).join('');
@@ -1622,24 +1629,24 @@ function mareTriCard(a, b, span = 's4') {
   return card('mare', dots + scH + tags, { span, title: T });
 }
 function seqTriCard(a, b, span = 's12') {
-  const T = 'Sequência · trimestre'; if (!D.seqDaily) return card('sequencia', errOf('seqDaily') || empty('Carregando…'), { span, title: T });
+  const T = 'Sequência · ' + perName(a, b); if (!D.seqDaily) return card('sequencia', errOf('seqDaily') || empty('Carregando…'), { span, title: T });
   const by = Object.fromEntries(D.seqDaily.map(r => [r.day, r.data || {}])), t0 = today();
   const stat = (k, x0, x1) => { let T2 = 0, D2 = 0, full = 0, n = 0; for (let d = x0; d <= x1 && d <= t0; d = addDays(d, 1)) { const x = by[d]?.[k]; if (!x || !x.total) continue; n++; T2 += x.total; D2 += x.done || 0; if ((x.done || 0) >= x.total) full++; } return { p: T2 ? D2 / T2 * 100 : null, full, n }; };
   const ms = monthsOf(a, b);
-  const row = (label, k) => { const all = stat(k, a, b); return `<div class="st-two st-seq"><div class="st-kv"><small><b>${label}</b></small><b>${all.p == null ? '—' : Math.round(all.p) + '%'}</b><small>${all.full} dia(s) completos</small></div><div style="flex:1">${ms.map(m => { const x = stat(k, m + '-01', monthEnd(m)); return `<div class="pw-row sq-row" title="${x.n} dia(s) registrados · ${x.full} completos"><span>${mesCurto(m)}</span><i class="pw-b"><u style="width:${x.p || 0}%"></u></i><b>${x.p == null ? '—' : Math.round(x.p) + '%'}</b></div>`; }).join('')}</div></div>`; };
+  const row = (label, k) => { const all = stat(k, a, b); return `<div class="st-two st-seq"><div class="st-kv"><small><b>${label}</b></small><b>${all.p == null ? '—' : Math.round(all.p) + '%'}</b><small>${all.full} dia(s) completos</small></div><div style="flex:1">${longP(a, b) ? colBars(ms.map(m => { const x = stat(k, m + '-01', monthEnd(m)); return { lab: mesCurto(m).slice(0, 1), p: x.p, txt: x.p == null ? '' : Math.round(x.p), tip: `${mesCurto(m)}: ${x.p == null ? 'sem registro' : Math.round(x.p) + '%'}` }; }), '#4f8a5f') : ms.map(m => { const x = stat(k, m + '-01', monthEnd(m)); return `<div class="pw-row sq-row" title="${x.n} dia(s) registrados · ${x.full} completos"><span>${mesCurto(m)}</span><i class="pw-b"><u style="width:${x.p || 0}%"></u></i><b>${x.p == null ? '—' : Math.round(x.p) + '%'}</b></div>`; }).join('')}</div></div>`; };
   return card('sequencia', row('Rotina', 'today') + row('Casa', 'house'), { span, title: T });
 }
 function pixelTriCard(a, b, span = 's12') {
-  const T = 'Pixel · trimestre'; if (!D.pixelDays) return card('pixel', errOf('pixelDays') || empty('Carregando…'), { span, title: T });
+  const T = 'Pixel · ' + perName(a, b); if (!D.pixelDays) return card('pixel', errOf('pixelDays') || empty('Carregando…'), { span, title: T });
   const tot = {}; D.pixelDays.filter(x => x.day >= a && x.day <= b).forEach(r => tot[r.day] = (tot[r.day] || 0) + (Number(r.total) || 0));
-  const ds = Object.keys(tot); if (!ds.length) return card('pixel', empty('Sem tempo de tela neste trimestre.'), { span, title: T });
+  const ds = Object.keys(tot); if (!ds.length) return card('pixel', empty('Sem tempo de tela neste ' + perName(a, b) + '.'), { span, title: T });
   const ms = monthsOf(a, b).map(m => { const l = ds.filter(d => d.startsWith(m)); return { m, avg: l.length ? sum(l.map(d => tot[d])) / l.length : null }; }), mx = Math.max(1, ...ms.map(x => x.avg || 0));
   const app = new Map(); D.pixelDays.filter(x => x.day >= a && x.day <= b).forEach(r => (r.apps || []).forEach(x => app.set(x.name || x.package, (app.get(x.name || x.package) || 0) + (Number(x.minutes) || 0))));
   const topA = [...app.entries()].sort((x, y) => y[1] - x[1])[0], all = sum(Object.values(tot));
-  return card('pixel', `<div class="st-two"><div class="st-kv"><b>${hm(all / ds.length)}</b><small>por dia, em média</small>${topA ? `<small>mais usado: <b>${esc(String(topA[0]).replace(/^\w/, c => c.toUpperCase()))}</b></small>` : ''}</div><div style="flex:1">${ms.map(x => `<div class="pw-row"><span>${mesCurto(x.m)}</span><i class="pw-b"><u style="width:${x.avg != null ? x.avg / mx * 100 : 0}%"></u></i><b>${x.avg != null ? hm(x.avg) : '—'}</b></div>`).join('')}</div></div>`, { span, title: T });
+  return card('pixel', `<div class="st-two"><div class="st-kv"><b>${hm(all / ds.length)}</b><small>por dia, em média</small>${topA ? `<small>mais usado: <b>${esc(String(topA[0]).replace(/^\w/, c => c.toUpperCase()))}</b></small>` : ''}</div><div style="flex:1">${longP(a, b) ? colBars(ms.map(x => ({ lab: mesCurto(x.m).slice(0, 1), p: x.avg != null ? x.avg / mx * 100 : 0, tip: `${mesCurto(x.m)}: ${x.avg != null ? hm(x.avg) + '/dia' : 'sem registro'}` })), '#8463c4') : ms.map(x => `<div class="pw-row"><span>${mesCurto(x.m)}</span><i class="pw-b"><u style="width:${x.avg != null ? x.avg / mx * 100 : 0}%"></u></i><b>${x.avg != null ? hm(x.avg) : '—'}</b></div>`).join('')}</div></div>`, { span, title: T });
 }
 function postalTriCard(a, b, span = 's12') {
-  const S = D.postal, T = 'Postal · trimestre'; if (!S) return card('postal', errOf('postal') || empty('Carregando…'), { span, title: T });
+  const S = D.postal, T = 'Postal · ' + perName(a, b); if (!S) return card('postal', errOf('postal') || empty('Carregando…'), { span, title: T });
   const ex = (S.experiences || []).filter(e => !e.deleted && e.date >= a && e.date <= b), done = ex.filter(e => e.status === 'Realizada');
   const rated = done.filter(e => e.rating && !isNaN(+e.rating)), avg = rated.length ? sum(rated.map(e => +e.rating)) / rated.length : null;
   const rest = done.filter(e => e.category === 'Restaurantes').length;
@@ -1651,7 +1658,7 @@ function postalTriCard(a, b, span = 's12') {
   return card('postal', `<div class="kv kv3" style="margin-top:0"><div><small>Visitados</small><b>${done.length}</b></div><div><small>Restaurantes</small><b>${rest}</b></div><div><small>Nota média</small><b>${avg != null ? '★ ' + avg.toFixed(1).replace('.', ',') : '—'}</b></div></div>${top.length ? `<div class="agday" style="margin-top:12px">Mais bem avaliadas</div><div class="pw-grid cmp pt-top">${top.map(tile).join('')}</div>` : ''}<div style="margin-top:8px">${ex.length - done.length ? `<span class="tag">${ex.length - done.length} planejado(s)</span>` : ''}${trips.map(t => `<span class="tag">✈️ ${esc(t.name)}</span>`).join('')}</div>`, { span, title: T });
 }
 function penduloTriCard(a, b, span = 's6') {
-  const T = 'Pêndulo · trimestre'; if (!D.ciclos) return card('pendulo', errOf('ciclos') || empty('Carregando…'), { span, title: T });
+  const T = 'Pêndulo · ' + perName(a, b); if (!D.ciclos) return card('pendulo', errOf('ciclos') || empty('Carregando…'), { span, title: T });
   const rows = Object.fromEntries(D.ciclos.map(r => [r.dia, r.registro || {}])), m = pendModel(rows), t = today();
   const last = m.a.filter(s => s <= t).at(-1), next = m.a.length ? addDays(m.a.at(-1), m.len) : null;
   const bleed = s => { let n = 0; for (let d = s; n < 15; d = addDays(d, 1)) { const r = rows[d] || {}; if (r.start && d !== s) break; if (d === s || ['Leve', 'Moderado', 'Intenso'].includes(r.flow)) n++; else break; } return n; };
@@ -1663,10 +1670,10 @@ function penduloTriCard(a, b, span = 's6') {
     (byM[d.slice(0, 7)] ||= []).push(`<i style="background:${PEND_COL[ph]}" class="${d === t ? 'pt-now' : ''}${d > t ? ' pt-fut' : ''}" title="${esc(brDay(d))} · ${esc(ph)}">${r?.sex && r.sex !== 'Não' ? '♥' : ''}</i>`);
   }
   const used = [...new Set(Object.values(byM).flat().map(x => x.match(/· ([^"]+)"/)[1]))];
-  const strip = `<div class="wdq wdq2 pt-strip"><span class="wdq-ms">${Object.entries(byM).map(([mm, l]) => `<span class="wdq-m"><small>${mesCurto(mm)}</small><span class="wd-dots">${l.join('')}</span></span>`).join('')}</span></div><div class="plegend pt-leg">${used.map(x => `<span><i style="background:${PEND_COL[x]}"></i>${esc(x.replace(' registrada', '').replace(' estimada', ''))}</span>`).join('')}<span>♥ relação</span></div>`;
+  const strip = `<div class="wdq${monthsOf(a, b).length <= 3 ? ' wdq2' : ''} pt-strip"><span class="wdq-ms">${Object.entries(byM).map(([mm, l]) => `<span class="wdq-m"><small>${mesCurto(mm)}</small><span class="wd-dots">${l.join('')}</span></span>`).join('')}</span></div><div class="plegend pt-leg">${used.map(x => `<span><i style="background:${PEND_COL[x]}"></i>${esc(x.replace(' registrada', '').replace(' estimada', ''))}</span>`).join('')}<span>♥ relação</span></div>`;
   const kv = `<div class="kv kv3" style="margin-top:0"><div><small>Dia do ciclo</small><b>${last ? diffDays(t, last) + 1 : '—'}</b></div><div><small>Ciclo médio</small><b>${m.mean ? m.mean + ' dias' : '—'}</b></div><div><small>Próxima</small><b>${next ? br(next) : '—'}</b></div></div>`;
-  const cH = cyc.length ? `<div class="agday" style="margin-top:12px">Ciclos do trimestre</div>` + cyc.map(c => `<div class="pt-c"><span><b>${br(c.s)}</b><small>início</small></span><span><b>${c.per}</b><small>dia(s) de fluxo</small></span><span><b>${c.len ?? diffDays(t, c.s) + 1}</b><small>${c.len ? 'dias de ciclo' : 'dias até agora'}</small></span><span class="pt-d">${c.len && m.mean ? (c.len === m.mean ? 'na média' : (c.len > m.mean ? '+' : '') + (c.len - m.mean) + ' da média') : c.len ? '' : 'em andamento'}</span></div>`).join('') : '';
-  const tags = `<div class="agday" style="margin-top:12px">No trimestre</div><div><span class="tag">${reg} dia(s) registrados</span>${sex ? `<span class="tag">♥ ${sex} relação(ões)</span>` : ''}${Object.entries(fl).sort((x, y) => y[1] - x[1]).map(([f, n]) => `<span class="tag">${esc(f)} · ${n}</span>`).join('')}${Object.entries(sy).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([x, n]) => `<span class="tag warn">${esc(x)} · ${n}</span>`).join('')}</div>`;
+  const cH = cyc.length ? `<div class="agday" style="margin-top:12px">Ciclos do ${perName(a, b)}</div>` + cyc.map(c => `<div class="pt-c"><span><b>${br(c.s)}</b><small>início</small></span><span><b>${c.per}</b><small>dia(s) de fluxo</small></span><span><b>${c.len ?? diffDays(t, c.s) + 1}</b><small>${c.len ? 'dias de ciclo' : 'dias até agora'}</small></span><span class="pt-d">${c.len && m.mean ? (c.len === m.mean ? 'na média' : (c.len > m.mean ? '+' : '') + (c.len - m.mean) + ' da média') : c.len ? '' : 'em andamento'}</span></div>`).join('') : '';
+  const tags = `<div class="agday" style="margin-top:12px">No ${perName(a, b)}</div><div><span class="tag">${reg} dia(s) registrados</span>${sex ? `<span class="tag">♥ ${sex} relação(ões)</span>` : ''}${Object.entries(fl).sort((x, y) => y[1] - x[1]).map(([f, n]) => `<span class="tag">${esc(f)} · ${n}</span>`).join('')}${Object.entries(sy).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([x, n]) => `<span class="tag warn">${esc(x)} · ${n}</span>`).join('')}</div>`;
   return card('pendulo', kv + `<div class="agday" style="margin-top:12px">Fases dia a dia</div>` + strip + cH + tags, { span, title: T });
 }
 function viewMes() {
@@ -1684,8 +1691,8 @@ function viewMes() {
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
   let extra = '';
-  if (v === 'trimestre') extra = safe(rodaCard, a, b, 's6') + safe(ringSemana, a, b, true, 's6') + safe(midiaNumCard, a, b) + safe(bolsoTriCard, a, b) + safe(fichTriCard, a, b) + safe(mareTriCard, a, b) + safe(penduloTriCard, a, b) + `<div class="s6 colstack">${safe(seqTriCard, a, b)}${safe(pixelTriCard, a, b)}</div>` + safe(postalTriCard, a, b, 's6') + safe(cultivoCard, a, b, 's6');
-  if (v === 'ano') extra = safe(maratonaCard, a, b) + safe(postalCard, a, b) + safe(acervoAno);
+  extra = safe(rodaCard, a, b, 's6') + safe(ringSemana, a, b, true, 's6') + safe(midiaNumCard, a, b) + safe(bolsoTriCard, a, b) + safe(fichTriCard, a, b) + safe(mareTriCard, a, b) + safe(penduloTriCard, a, b) + `<div class="s6 colstack">${safe(seqTriCard, a, b)}${safe(pixelTriCard, a, b)}</div>` + safe(postalTriCard, a, b, 's6') + safe(cultivoCard, a, b, 's6');
+  if (v === 'ano') extra += safe(acervoAno);
   return `<div class="grid">${safe(heroLongo, v, a, b)}${safe(piaoCard, piaoKey(v, ref), 's4')}
   ${safe(todoistCard, v, a, b, 's12')}${extra}</div>`;
 }
