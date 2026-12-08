@@ -1146,9 +1146,9 @@ function viewSemana() {
 }
 /* troca a largura de um cartão já pronto (para cartões sem parâmetro de largura) */
 const spanAs = (html, span) => String(html).replace(/^(\s*<section class="card )s\d+/, '$1' + span);
-function quickMes() {
+function quickMes(compact = false) {
   const q = [['piao', 'Metas no Pião', 't-peach'], ['bolso', 'Abrir o Bolso', 't-butter'], ['pendulo', 'Abrir o Pêndulo', 't-lilac'], ['garimpo', 'Abrir o Garimpo', 't-rose'], ['pauta', 'Planejar posts', 't-blue']];
-  return `<section class="card s3"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick quick1">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
+  return `<section class="card ${compact ? 's12 qcomp' : 's3'}"><h2 style="margin-bottom:${compact ? 8 : 12}px">Ações rápidas</h2><div class="quick ${compact ? '' : 'quick1'}">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
 }
 function quickSemana() {
   const q = [['podio', 'Abrir o Pódio', 't-peach'], ['pendulo', 'Abrir o Pêndulo', 't-lilac'], ['etiqueta', 'Abrir o Etiqueta', 't-butter'], ['sequencia', 'Minha rotina', 't-rose'], ['ninho', 'Meu ninho', 't-blue']];
@@ -1223,9 +1223,9 @@ function penduloCard(a, b) {
   const inMonth = Object.keys(rows).filter(d => d >= a && d <= b), sy = {};
   inMonth.forEach(d => (rows[d].symptoms || []).forEach(s => sy[s] = (sy[s] || 0) + 1));
   const startsM = starts.filter(s => s >= a && s <= b);
-  return card('pendulo', `${pendWheel(rows, a.slice(0, 7), refIn(a, b))}<div class="kv"><div><small>Dia do ciclo</small><b>${last ? diffDays(t, last) + 1 : '—'}</b></div><div><small>Duração média</small><b>${mean ? mean + ' dias' : '—'}</b></div><div><small>Próxima</small><b>${next ? br(next) : '—'}</b></div></div>
-  <p class="muted" style="font-size:13px;margin:10px 0 0">${rem == null ? 'Registre o início do ciclo no Pêndulo.' : rem < 0 ? 'Previsão ultrapassada há ' + (-rem) + ' dia(s).' : rem === 0 ? 'Menstruação estimada para hoje.' : 'Faltam cerca de ' + rem + ' dia(s).'}${mean ? '' : ' Estimativa inicial de 28 dias.'}</p>
-  <div style="margin-top:10px"><small>${inMonth.length} dia(s) registrados no mês${startsM.length ? ' · início em ' + startsM.map(br).join(', ') : ''}</small>${Object.keys(sy).length ? `<div style="margin-top:6px">${Object.entries(sy).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([s, n]) => `<span class="tag">${esc(s)} · ${n}</span>`).join('')}</div>` : ''}</div>`);
+  return card('pendulo', `<div class="pcomp"><div class="pc-w">${pendWheel(rows, a.slice(0, 7), refIn(a, b))}</div><div class="pc-i"><div><small>Dia do ciclo</small><b>${last ? diffDays(t, last) + 1 : '—'}</b></div><div><small>Duração média</small><b>${mean ? mean + ' dias' : '—'}</b></div><div><small>Próxima</small><b>${next ? br(next) : '—'}</b></div></div></div>
+  <p class="muted" style="font-size:12px;margin:8px 0 0">${rem == null ? 'Registre o início do ciclo no Pêndulo.' : rem < 0 ? 'Previsão ultrapassada há ' + (-rem) + ' dia(s).' : rem === 0 ? 'Menstruação estimada para hoje.' : 'Faltam cerca de ' + rem + ' dia(s).'}${mean ? '' : ' Estimativa inicial de 28 dias.'}</p>
+  <div style="margin-top:6px"><small>${inMonth.length} dia(s) registrados no mês${startsM.length ? ' · início em ' + startsM.map(br).join(', ') : ''}</small>${Object.keys(sy).length ? `<div style="margin-top:6px">${Object.entries(sy).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([s, n]) => `<span class="tag">${esc(s)} · ${n}</span>`).join('')}</div>` : ''}</div>`);
 }
 function pipocaCard(a, b) {
   if (!D.pipoca) return card('pipoca', errOf('pipoca') || empty('Carregando…'));
@@ -1516,9 +1516,9 @@ function viewMes() {
   ${safe(pipocaMonthCard, a, b, 's3 mrowm')}${safe(maratonaMonthCard, a, b, 's3 mrowm')}${podCard('prosa', a, b, true, 's3 mrowm')}${podCard('diva', a, b, true, 's3 mrowm')}
   ${safe(estanteMonthCard, a, b, 's4 mrowm')}${safe(vitrolaMonthCard, a, b, 's4 mrowm')}${safe(ensaioMonthCard, a, b, 's4 mrowm')}
   ${safe(bolsoMonthCard, a, b)}${safe(pixelMonthCard, a, b)}${safe(fichCard, r, 's4', [a, b])}
-  ${safe(penduloCard, a, b)}${safe(mareMonthCard, a, b, 's4')}${safe(sequenciaMonthCard, a, b, 's4')}
+  ${safe(penduloCard, a, b)}${safe(mareMonthCard, a, b, 's4')}<div class="s4 colstack">${safe(sequenciaMonthCard, a, b, 's12')}${quickMes(true)}</div>
   ${safe(pautaWeekCard, a, 's4', b)}${safe(camarimWeekCard, a, 's4', b)}${safe(postalMonthCard, a, b)}
-  ${spanAs(safe(garimpoCard, a, b), 's9')}${quickMes()}</div>`;
+  ${spanAs(safe(garimpoCard, a, b), 's12')}</div>`;
 }
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
