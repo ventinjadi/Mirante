@@ -1314,7 +1314,7 @@ function garimpoCard(a, b) {
   const catOf = x => x.c && x.c !== 'false' ? x.c : 'Sem categoria', by = {};
   items.forEach(x => by[catOf(x)] = (by[catOf(x)] || 0) + 1);
   const cats = Object.entries(by).sort((x, y) => y[1] - x[1]);
-  const shown = items.filter(x => !GAR.cat || catOf(x) === GAR.cat), lim = GAR.more ? 200 : 24;
+  const shown = items.filter(x => !GAR.cat || catOf(x) === GAR.cat), lim = 200;
   const chips = `<div class="garchips"><button data-act="gar-cat" data-cat="" class="${GAR.cat ? '' : 'on'}">Tudo · ${items.length}</button>${cats.map(([n, q]) => `<button data-act="gar-cat" data-cat="${esc(n)}" class="${GAR.cat === n ? 'on' : ''}">${esc(n)} · ${q}</button>`).join('')}</div>`;
   const grid = shown.length ? `<div class="gargrid">${shown.slice(0, lim).map(x => { const img = safeUrl(x.th), href = safeUrl(x.u) || APPS.garimpo.url, cap = x.t || x.au || (x.tx || '').slice(0, 60); return `<a class="garit" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(catOf(x) + (cap ? ' · ' + cap : ''))}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="gartxt">${esc((x.tx || x.t || 'Salvo').slice(0, 90))}</span>`}<span class="garcat">${esc(catOf(x))}</span></a>`; }).join('')}</div>${shown.length > lim ? `<button class="ghost" data-act="gar-more" style="color:var(--sage);padding:8px 0">Ver todos os ${shown.length}</button>` : ''}` : empty('Nada salvo neste período.');
   return card('garimpo', chips + grid, { span: 's8', title: 'Garimpo · salvos do mês' });
