@@ -1094,9 +1094,9 @@ function sequenciaWeekCard(a, span = 's12') {
   const R = agg('today'), H = agg('house');
   if (!R.n && !H.n) return card('sequencia', empty('Nenhum resumo do Sequência nesta semana. Abra o Sequência e toque em Salvar.'), { span, title: T });
   const ball = (x, d) => { const r = 15, C = 2 * Math.PI * r, tt = x?.total || 0, fd = tt ? (x.done || 0) / tt : 0, fs = tt ? (x.skip || 0) / tt : 0;
-    return `<span class="sw-b${d > t ? ' fut' : ''}${d === t ? ' now' : ''}" title="${esc(brDay(d))}${tt ? ': ✅ ' + (x.done || 0) + ' · ❌ ' + (x.skip || 0) + ' de ' + tt : ': sem registro'}"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="${r}" fill="none" stroke="#f1e7e1" stroke-width="6"/>${fs ? `<circle cx="20" cy="20" r="${r}" fill="none" stroke="#d9534f" stroke-width="6" stroke-dasharray="${C * fs} ${C}" stroke-dashoffset="${-C * fd}" transform="rotate(-90 20 20)"/>` : ''}${fd ? `<circle cx="20" cy="20" r="${r}" fill="none" stroke="#4f8a5f" stroke-width="6" stroke-dasharray="${C * fd} ${C}" transform="rotate(-90 20 20)"/>` : ''}<text x="20" y="24" text-anchor="middle" font-size="11" font-weight="700" fill="#3b2220">${tt ? Math.round(fd * 100) : '—'}</text></svg><small>${esc(SEM[pd(d).getDay()])} ${esc(br(d).slice(0, 2))}</small></span>`; };
+    return `<span class="sw-b${d > t ? ' fut' : ''}${d === t ? ' now' : ''}" title="${esc(brDay(d))}${tt ? ': ✅ ' + (x.done || 0) + ' · ❌ ' + (x.skip || 0) + ' de ' + tt : ': sem registro'}"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="${r}" fill="none" stroke="#f1e7e1" stroke-width="6"/>${fs ? `<circle cx="20" cy="20" r="${r}" fill="none" stroke="#d9534f" stroke-width="6" stroke-dasharray="${C * fs} ${C}" stroke-dashoffset="${-C * fd}" transform="rotate(-90 20 20)"/>` : ''}${fd ? `<circle cx="20" cy="20" r="${r}" fill="none" stroke="#4f8a5f" stroke-width="6" stroke-dasharray="${C * fd} ${C}" transform="rotate(-90 20 20)"/>` : ''}<text x="20" y="24" text-anchor="middle" font-size="11" font-weight="700" fill="#3b2220">${tt ? Math.round(fd * 100) : '—'}</text></svg><small>${esc(SEM[pd(d).getDay()].slice(0, 1).toUpperCase())}</small></span>`; };
   const row = (label, k, A) => `<div class="sw-row"><div class="sw-lab"><b>${label}</b><small>${A.n ? `✅ ${A.done} · ❌ ${A.skip} de ${A.total} · ${Math.round(pct(A.done, A.total))}%` : 'sem registro'}</small></div><div class="sw-balls">${days.map(d => ball(by[d]?.[k], d)).join('')}</div></div>`;
-  return card('sequencia', row('Rotina', 'today', R) + row('Casa', 'house', H) + `<small class="seqmeta">Cada bolinha é um dia: verde = feito, vermelho = não feito, número = % feito.</small>`, { span, title: T });
+  return card('sequencia', `<div class="swc">${row('Rotina', 'today', R) + row('Casa', 'house', H)}</div><small class="seqmeta">Verde = feito · vermelho = não feito · número = % feito.</small>`, { span, title: T });
 }
 /* Ensaio · semana: textos escolhidos para a semana, no jeito do Maratona e do Pipoca */
 function ensaioWeekCard(a, span = 's6') {
@@ -1121,11 +1121,10 @@ function viewSemana() {
   const [a, b] = rangeOf('semana', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
   ${safe(todoistCard, 'semana', a, b, 's12')}
-  ${safe(sequenciaWeekCard, a, 's12')}
-  ${agendaCard(a, b, { span: 's4', picker: true })}${safe(mareWeekCard, a, 's4')}${safe(vitrolaCard, a)}
+  ${agendaCard(a, b, { span: 's4', picker: true })}${safe(sequenciaWeekCard, a, 's4')}${safe(mareWeekCard, a, 's4')}
   ${safe(maratonaWeekCard, a, 's3 mrow')}${safe(pipocaWeekCard, a, 's3 mrow')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
   ${safe(bolsoWeekCard, a)}${safe(etiquetaCard)}${safe(podioCard, a, b, 's4')}
-  ${safe(pixelWeekCard, a)}${safe(estanteWeekCard, a)}
+  ${safe(pixelWeekCard, a, 's4')}${safe(estanteWeekCard, a, 's4')}${safe(vitrolaCard, a)}
   ${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}${safe(postalCard, a, b)}
   ${safe(pautaWeekCard, a, 's6')}${safe(camarimWeekCard, a, 's6')}
   ${safe(ensaioWeekCard, a, 's6')}${safe(pulsoCard, a, 's6')}</div>`;
