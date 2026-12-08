@@ -1552,7 +1552,7 @@ function astralMonthCard(a, b, span = 's4 astrow') {
 }
 function midiaNumCard(a, b, span = 's12') {
   const inR = d => d && String(d).slice(0, 10) >= a && String(d).slice(0, 10) <= b;
-  const tile = (k, nums) => `<a class="mn-t" href="${esc(APPS[k].url)}" target="_blank" rel="noopener"><span class="mn-h"><img src="${esc(APPS[k].icon)}" alt="">${esc(APPS[k].n)} <i>↗</i></span><span class="mn-ns">${nums.map(([v, l]) => `<span><b>${v}</b><small>${esc(l)}</small></span>`).join('')}</span></a>`;
+  const tile = (k, nums) => { const [[v, l], ...rest] = nums; return `<a class="mn-t" href="${esc(APPS[k].url)}" target="_blank" rel="noopener"><span class="mn-h"><img src="${esc(APPS[k].icon)}" alt="">${esc(APPS[k].n)}<i>↗</i></span><span class="mn-big"><b>${v}</b><small>${esc(l)}</small></span>${rest.length ? `<span class="mn-rows">${rest.map(([v2, l2]) => `<span><small>${esc(l2)}</small><b>${v2}</b></span>`).join('')}</span>` : ''}</a>`; };
   const out = [];
   if (D.pipoca) { const f = D.pipoca.filter(r => String(r.id).startsWith('film:') && r.payload && !r.payload.deleted); out.push(tile('pipoca', [[f.filter(r => inR(r.payload.watchedDate)).length, 'filmes vistos'], [f.filter(r => !r.payload.watchedDate && (r.payload.planPeriods || []).some(inR)).length, 'planejados']])); }
   if (D.maratona) { const sh = D.maratona.filter(r => r.k === 'show' && !(r.del === true || r.del === 'true')); out.push(tile('maratona', [[sum(sh.map(s2 => Object.values(s2.w || {}).filter(w => w && inR(w.date)).length)), 'episódios'], [sh.filter(s2 => s2.st === 'Concluída' && inR(s2.done)).length, 'séries concluídas']])); }
@@ -1562,7 +1562,7 @@ function midiaNumCard(a, b, span = 's12') {
   if (V && !V.busy && !V.err) { const rated = new Set(V.tr.map(t => t.album_id)), heard = new Set([...V.al.filter(x => x.status === 'concluido' && inR(x.completed_at)).map(x => x.id), ...rated]); out.push(tile('vitrola', [[heard.size, 'discos ouvidos'], [rated.size, 'com nota'], [V.pl.length, 'playlists']])); }
   else out.push(tile('vitrola', [['…', 'carregando']]));
   if (D.ensaio) { const it = rowsP(D.ensaio).filter(x => x.title && x._id !== 'settings'), rd = it.filter(x => x.status === 'done' && inR(x.completed)); out.push(tile('ensaio', [[rd.length, 'textos lidos'], [sum(rd.map(x => Number(x.minutes) || 0)), 'min de leitura']])); }
-  return card('pipoca', `<div class="mn-grid">${out.join('')}</div>`, { span, title: 'Mídias em números' });
+  return `<section class="card ${span}"><div class="hd"><h2>Mídias em números</h2><span class="muted mn-per">${br(a)} – ${br(b)}</span></div><div class="mn-grid">${out.join('')}</div></section>`;
 }
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
