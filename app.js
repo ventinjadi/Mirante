@@ -1121,8 +1121,8 @@ function viewSemana() {
   const [a, b] = rangeOf('semana', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroSemana, a, b)}${safe(ringSemana, a, b)}
   ${safe(todoistCard, 'semana', a, b, 's12')}
-  ${agendaCard(a, b, { span: 's4', picker: true })}${safe(sequenciaWeekCard, a, 's4')}${safe(mareWeekCard, a, 's4')}
   ${safe(maratonaWeekCard, a, 's3 mrow')}${safe(pipocaWeekCard, a, 's3 mrow')}${podCard('prosa', a, b)}${podCard('diva', a, b)}
+  ${agendaCard(a, b, { span: 's4', picker: true })}${safe(sequenciaWeekCard, a, 's4')}${safe(mareWeekCard, a, 's4')}
   ${safe(bolsoWeekCard, a)}${safe(etiquetaCard)}${safe(podioCard, a, b, 's4')}
   ${safe(pixelWeekCard, a, 's4')}${safe(estanteWeekCard, a, 's4')}${safe(vitrolaCard, a)}
   ${safe(acervoWeekCard, a)}${safe(fichCard, r, 's4')}${safe(postalCard, a, b)}
