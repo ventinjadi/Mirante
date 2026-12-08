@@ -1488,8 +1488,8 @@ function viewLongo(v) {
   let extra = '';
   if (v === 'trimestre') extra = safe(cultivoCard, a, b);
   if (v === 'ano') extra = safe(maratonaCard, a, b) + safe(postalCard, a, b) + safe(acervoAno);
-  return `<div class="grid">${safe(heroLongo, v, a, b)}${safe(ringLongo, v)}
-  ${agendaCard(a, b, { span: 's5' })}${safe(piaoCard, piaoKey(v, ref))}${safe(todoistCard, v, a, b, 's12')}${extra}</div>`;
+  return `<div class="grid">${safe(heroLongo, v, a, b)}${safe(piaoCard, piaoKey(v, ref), 's4')}
+  ${safe(todoistCard, v, a, b, 's12')}${extra}</div>`;
 }
 function acervoAno() { return acervoCard(refIn(...rangeOf('ano', ref))); }
 function viewApps() {
