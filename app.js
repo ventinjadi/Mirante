@@ -1146,6 +1146,10 @@ function viewSemana() {
 }
 /* troca a largura de um cartão já pronto (para cartões sem parâmetro de largura) */
 const spanAs = (html, span) => String(html).replace(/^(\s*<section class="card )s\d+/, '$1' + span);
+function quickMes() {
+  const q = [['piao', 'Metas no Pião', 't-peach'], ['bolso', 'Abrir o Bolso', 't-butter'], ['pendulo', 'Abrir o Pêndulo', 't-lilac'], ['garimpo', 'Abrir o Garimpo', 't-rose'], ['pauta', 'Planejar posts', 't-blue']];
+  return `<section class="card s3"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick quick1">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
+}
 function quickSemana() {
   const q = [['podio', 'Abrir o Pódio', 't-peach'], ['pendulo', 'Abrir o Pêndulo', 't-lilac'], ['etiqueta', 'Abrir o Etiqueta', 't-butter'], ['sequencia', 'Minha rotina', 't-rose'], ['ninho', 'Meu ninho', 't-blue']];
   return `<section class="card s3"><h2 style="margin-bottom:12px">Ações rápidas</h2><div class="quick quick1">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
@@ -1514,7 +1518,7 @@ function viewMes() {
   ${safe(bolsoMonthCard, a, b)}${safe(pixelMonthCard, a, b)}${safe(fichCard, r, 's4', [a, b])}
   ${safe(penduloCard, a, b)}${safe(mareMonthCard, a, b, 's4')}${safe(sequenciaMonthCard, a, b, 's4')}
   ${safe(pautaWeekCard, a, 's4', b)}${safe(camarimWeekCard, a, 's4', b)}${safe(postalMonthCard, a, b)}
-  ${spanAs(safe(garimpoCard, a, b), 's12')}</div>`;
+  ${spanAs(safe(garimpoCard, a, b), 's9')}${quickMes()}</div>`;
 }
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
