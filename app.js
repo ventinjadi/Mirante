@@ -699,8 +699,8 @@ function pautaWeekCard(a, span = 's12', end = null) {
     return `<a class="pw-post" href="${esc(APPS.pauta.url)}" target="_blank" rel="noopener"><span class="pw-ph">${shot}${media.length > 1 ? `<i>${media.length}</i>` : ''}</span><b>${esc(title)}</b><small>${esc(brDay(p.date))}</small><span class="pw-ch">${(p.channels || []).map(c => { const C = PAUTA_CH[c] || [c, '#7d3a2a']; return `<em style="background:${C[1]}">${esc(C[0])}</em>`; }).join('')}</span></a>`;
   }).join('');
   if (items) setTimeout(hydratePhotos, 0);
-  const st = pautaStatus(end ? refIn(a, end) : a) || [];
-  const goals = st.length ? `<div class="pg-goals">${st.map(x => { const C = PAUTA_CH[x.c] || [PAUTA[x.c] || x.c, '#7d3a2a'], ok = x.done >= x.g.target; return `<div class="pg-g${ok ? ' ok' : ''}" title="${esc(C[0])}: ${x.done} de ${x.g.target} ${x.g.period === 'week' ? 'na semana' : 'no mês'}${x.plan ? ' · ' + x.plan + ' na fila' : ''}"><span><b style="color:${C[1]}">${esc(C[0])}</b> ${x.done}/${x.g.target}<small>${x.g.period === 'week' ? 'sem.' : 'mês'}</small>${ok ? ' ✓' : ''}</span><i><u style="width:${Math.min(100, pct(x.done, x.g.target))}%;background:${C[1]}"></u></i></div>`; }).join('')}</div>` : '';
+  const st = (end ? pautaStatusMonth(a, end) : pautaStatus(a)) || [];
+  const goals = st.length ? `<div class="pg-goals">${st.map(x => { const C = PAUTA_CH[x.c] || [PAUTA[x.c] || x.c, '#7d3a2a'], ok = x.done >= x.g.target; return `<div class="pg-g${ok ? ' ok' : ''}" title="${esc(C[0])}: ${x.done} de ${x.g.target} ${x.g.period === 'week' ? 'na semana' : 'no mês'}${x.g.base ? ' (' + x.g.base + ' por semana)' : ''}${x.plan ? ' · ' + x.plan + ' na fila' : ''}"><span><b style="color:${C[1]}">${esc(C[0])}</b> ${x.done}/${x.g.target}<small>${x.g.period === 'week' ? 'sem.' : 'mês'}</small>${ok ? ' ✓' : ''}</span><i><u style="width:${Math.min(100, pct(x.done, x.g.target))}%;background:${C[1]}"></u></i></div>`; }).join('')}</div>` : '';
   const head = `<div class="mhead"><b>${posts.length}</b> post(s) publicado(s) ${end ? 'no mês' : 'nesta semana'}</div>${goals}`;
   return card('pauta', head + (posts.length ? `<div class="pw-grid${end ? ' cmp' : ''}">${items}</div>` : empty(end ? 'Nenhuma postagem publicada neste mês.' : 'Nenhuma postagem publicada nesta semana.')), { span, title: T });
 }
@@ -910,6 +910,15 @@ async function quoteSwap(week, cur) {
   writeCache(); render();
 }
 const PAUTA = { x: 'X', li: 'LinkedIn', ig_feed: 'Feed', ig_story: 'Stories' };
+function pautaStatusMonth(a, b) {
+  const P = D.pauta, n = diffDays(b, a) + 1; if (!P) return null;
+  return Object.entries(P.goals || {}).filter(([, g]) => g && g.target > 0).map(([c, g]) => {
+    const target = g.period === 'week' ? Math.round(g.target * n / 7) : g.target;
+    const done = (P.posts || []).filter(p => p.status === 'publicado' && p.date >= a && p.date <= b && (p.channels || []).includes(c)).length;
+    const plan = (P.posts || []).filter(p => p.status !== 'publicado' && p.date && p.date >= a && p.date <= b && (p.channels || []).includes(c)).length;
+    return { c, g: { ...g, target, period: 'month', base: g.period === 'week' ? g.target : null }, done, plan };
+  });
+}
 function pautaStatus(r) {
   const P = D.pauta; if (!P) return null;
   return Object.entries(P.goals || {}).filter(([, g]) => g && g.target > 0).map(([c, g]) => {
