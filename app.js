@@ -1752,13 +1752,13 @@ function tdRow(t, d, showDue) {
   return `<label class="task${t.parent ? ' sub' : ''}${info ? ' info' : ''}">${info ? `<span class="infodot" style="background:${TD_PRI[t.priority] || '#e9b0a3'}" title="Tarefa sem conclusão (marcada com * no Todoist)"></span>` : `<input type="checkbox" data-act="td-close" data-id="${esc(t.id)}" style="accent-color:${TD_PRI[t.priority] || TD_PRI[1]}">`}<span class="t"><b>${esc(text)}</b><small>${esc(proj)}${showDue && dueTxt ? ` · <span style="${late ? 'color:var(--roseI);font-weight:600' : ''}">${late ? 'atrasada · ' : ''}${esc(dueTxt)}</span>` : (!showDue && time ? ' · ' + time : '')}${t.due?.recurring ? ' · 🔁' : ''}${(t.labels || []).map(l => ' · @' + esc(l)).join('')}</small></span></label>`;
 }
 function todoistCard(v, a, b, span = 's4') {
-  const title = 'Planejamento · Todoist', href = 'https://app.todoist.com/app/project/' + (TD.data?.root || '');
+  const title = v === 'dia' || v === 'semana' ? 'Planejamento · Todoist' : 'Planejamento · Todoist (P1 e P2)', href = 'https://app.todoist.com/app/project/' + (TD.data?.root || '');
   const C = (h) => `<section class="card ${span}"><a class="hd" href="${esc(TD.data?.root ? href : 'https://app.todoist.com/')}" target="_blank" rel="noopener"><img src="${esc(TD_ICON)}" alt=""><h2>${title}</h2><span class="go">Abrir ↗</span></a>${h}</section>`;
   if (TD.state === 'unknown' && !TD.data) { tdLoad(); return C(empty('Carregando o Todoist…')); }
   if (TD.state === 'disconnected') return C(`<p class="muted" style="margin-top:0">Cole o seu token do Todoist para trazer as tarefas de <b>Meu planejamento</b>. Ele fica em <a href="https://app.todoist.com/app/settings/integrations/developer" target="_blank" rel="noopener" style="color:var(--sage)">Configurações › Integrações › Desenvolvedor</a>.</p><form class="dform" data-form="td-token"><input name="token" placeholder="Token de API do Todoist" autocomplete="off" required><div class="err" id="tdErr"></div><button class="primary" style="margin-top:8px">Conectar</button></form>`);
   if (!TD.data) return C(`<div class="err">${esc(TD.err || 'Não consegui ler o Todoist.')}</div><button data-act="td-retry" style="margin-top:8px">Tentar de novo</button>`);
   tdLoad();
-  const T = [...(TD.data.tasks || []), ...(TD.data.done || [])], ord = (x, y) => (x.due?.date || '9999').localeCompare(y.due?.date || '9999') || (!!x.done - !!y.done) || (y.priority - x.priority) || x.order - y.order;
+  const T = [...(TD.data.tasks || []), ...(TD.data.done || [])].filter(t => v === 'dia' || v === 'semana' || (t.priority || 1) >= 3), ord = (x, y) => (x.due?.date || '9999').localeCompare(y.due?.date || '9999') || (!!x.done - !!y.done) || (y.priority - x.priority) || x.order - y.order;
   let h = '';
   if (v === 'dia') {
     const list = T.filter(t => t.due?.date === a).sort(ord), late = T.filter(t => !t.done && t.due?.date && t.due.date < a && a === today()).sort(ord);
