@@ -704,13 +704,13 @@ function pautaWeekCard(a, span = 's12') {
   const head = `<div class="mhead"><b>${posts.length}</b> post(s) publicado(s) nesta semana</div>${goals}`;
   return card('pauta', head + (posts.length ? `<div class="pw-grid">${items}</div>` : empty('Nenhuma postagem publicada nesta semana.')), { span, title: T });
 }
-function fichCard(d, span = 's4') {
-  const T = 'Fichário · tarefas da semana';
+function fichCard(d, span = 's4', range = null) {
+  const T = range ? 'Fichário · tarefas do mês' : 'Fichário · tarefas da semana';
   if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span, title: T });
-  const F = fich(), w0 = monday(d), w1 = addDays(w0, 6), inWk = x => x && x >= w0 && x <= w1;
+  const F = fich(), w0 = range ? range[0] : monday(d), w1 = range ? range[1] : addDays(w0, 6), inWk = x => x && x >= w0 && x <= w1;
   const top = id => { let t = F.topics.find(x => x.id === id), n = 0; while (t && t.parent && n++ < 8) { const p = F.topics.find(x => x.id === t.parent); if (!p) break; t = p; } return t; };
   const all = F.F.tasks || [];
-  const wk = all.filter(t => t.week === w0 || inWk(t.day) || inWk(t.due));
+  const wk = all.filter(t => (range ? t.week && t.week >= addDays(w0, -6) && t.week <= w1 && addDays(t.week, 6) >= w0 && !t.day && !t.due : t.week === w0) || inWk(t.day) || inWk(t.due));
   const late = all.filter(t => !t.done && !wk.includes(t) && t.due && t.due < w0);
   const done = wk.filter(t => t.done).length;
   const groups = {}; wk.forEach(t => { const r = top(t.topic), k = r?.id || '_'; (groups[k] ||= { t: r, list: [] }).list.push(t); });
@@ -1035,9 +1035,9 @@ function podList(k, a, b) {
   const novos = eps.filter(e => String(e.date || '').slice(0, 10) >= a && String(e.date || '').slice(0, 10) <= b).length;
   return `<a class="hd" href="${APPS[k].url}" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:center;text-decoration:none;margin-bottom:6px"><img src="${esc(APPS[k].icon)}" alt="" style="width:26px;height:26px;border-radius:8px"><b style="flex:1">${esc(APPS[k].n)}</b><span class="tag">${eps.length} para ver</span></a>${novos ? `<small>${novos} novo(s) nesta semana</small>` : ''}<div class="list agscroll eps">${eps.map(e => { const img = safeUrl(e.image) || safeUrl(feeds[e.feed]?.image), isNew = String(e.date || '').slice(0, 10) >= a && String(e.date || '').slice(0, 10) <= b; return `<a class="li ep" href="${esc(safeUrl(e.url) || safeUrl(e.link) || APPS[k].url)}" target="_blank" rel="noopener">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="noimg">🎧</span>'}<span class="t"><b>${esc(e.title)}</b><small>${esc(e.podcast || feeds[e.feed]?.name || '')}${e.date ? ' · ' + br(String(e.date).slice(0, 10)) : ''}${isNew ? ' · <span class="tag warn" style="margin:0">novo</span>' : ''}</small></span></a>`.replace(' · <span class', ' <span class'); }).join('') || empty('Tudo em dia.')}</div>`;
 }
-function podCard(k, a, b) {
-  const rows = D[k], T = k === 'prosa' ? 'Prosa · semana' : 'Divã · semana', b2 = addDays(a, 6);
-  if (!rows) return card(k, errOf(k) || empty('Carregando…'), { span: 's3 mrow', title: T });
+function podCard(k, a, b, month = false, span = 's3 mrow') {
+  const rows = D[k], T = (k === 'prosa' ? 'Prosa' : 'Divã') + (month ? ' · mês' : ' · semana'), b2 = month ? b : addDays(a, 6);
+  if (!rows) return card(k, errOf(k) || empty('Carregando…'), { span, title: T });
   const all = rowsP(rows), feeds = Object.fromEntries(all.filter(x => x.kind === 'feed').map(f => [f.id, f]));
   const eps = all.filter(x => x.kind === 'episode');
   const seenD = e => { const w = String(e.watched || (e.status === 'done' ? e.lastListened : '') || '').slice(0, 10); return w >= a && w <= b2 ? w : ''; };
@@ -1046,7 +1046,7 @@ function podCard(k, a, b) {
   const tot = seen.length + pend.length;
   const tile = (e, done) => { const img = safeUrl(e.image) || safeUrl(feeds[e.feed]?.image), prog = !done && e.seconds > 0 && e.progressSeconds > 0 ? Math.min(100, e.progressSeconds / e.seconds * 100) : 0; return `<a class="pd-tile${done ? ' done' : ''}" href="${esc(safeUrl(e.url) || safeUrl(e.link) || APPS[k].url)}" target="_blank" rel="noopener" title="${esc(e.title)}"><span class="pd-ph">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span>🎧</span>'}${prog ? `<i style="width:${prog}%"></i>` : ''}</span><b>${esc(e.title)}</b><small>${esc(e.podcast || feeds[e.feed]?.name || '')}${done ? ' · ✓ ' + esc(br(seenD(e))) : ''}</small></a>`; };
   const body = `<div class="mhead"><b>${seen.length} de ${tot}</b> ${k === 'prosa' ? 'ouvidos' : 'vistos'} · ${pend.length} na fila${bar(pct(seen.length, tot), k === 'prosa' ? '#3f74b5' : '#b0566a')}</div>` + (tot ? `<div class="pd-grid">${pend.map(e => tile(e, false)).join('')}${seen.map(e => tile(e, true)).join('')}</div>` : empty('Nada na fila.'));
-  return card(k, body, { span: 's3 mrow', title: T });
+  return card(k, body, { span, title: T });
 }
 function prosaDivaCard(a, b) {
   return `<section class="card s6"><h2 style="margin-bottom:12px">Para ouvir e assistir</h2><div class="cols2"><div>${safe(podList, 'prosa', a, b)}</div><div>${safe(podList, 'diva', a, b)}</div></div></section>`;
@@ -1365,12 +1365,93 @@ function ensaioMonthCard(a, b, span = 's8') {
     return `<a class="ens${done ? ' done' : ''}" href="${esc(safeUrl(x.url) || APPS.ensaio.url)}" target="_blank" rel="noopener"><span class="ens-top"><em>${ic} ${esc(x.type || 'Texto')}</em>${x.minutes ? `<i>⏱ ${esc(x.minutes)} min</i>` : ''}</span><b class="ens-t">${esc(x.title)}</b>${x.author ? `<span class="ens-a">por ${esc(x.author)}</span>` : ''}<span class="ens-f">${site ? `<span class="ens-s">↗ ${esc(site)}</span>` : '<span></span>'}<span class="ens-st">${done ? '✓ lido' + (x.completed ? ' ' + esc(br(String(x.completed).slice(0, 10))) : '') : 'a ler'}</span></span></a>`; };
   return card('ensaio', `<div class="mhead"><b>${nRead} de ${list.length}</b> textos lidos no mês${mins ? ' · ' + mins + ' min de leitura' : ''}${bar(pct(nRead, list.length), '#34483e')}</div>${list.length ? `<div class="enss">${list.map(tile).join('')}</div>` : empty('Nenhum texto escolhido ou lido neste mês.')}`, { span, title: T });
 }
+const VITM = {};
+async function vitLoad(a, b) {
+  const k = a + '|' + b; if (VITM[k]) return; VITM[k] = { busy: true };
+  try {
+    const [al, tr, pl] = await Promise.all([
+      all('discos_albums', 'id,title,artist,cover_url,itunes_cover_url,status,started_at,completed_at', q => q.in('status', ['ouvindo', 'concluido'])),
+      all('discos_tracks', 'album_id,rating,updated_at', q => q.not('rating', 'is', null).gte('updated_at', a).lte('updated_at', b + 'T23:59:59')),
+      all('discos_playlists', 'id,name,kind,month_label,cover_url,created_at', q => q.gte('created_at', a).lte('created_at', b + 'T23:59:59'))]);
+    VITM[k] = { al, tr, pl };
+  } catch (e) { VITM[k] = { err: e.message || String(e) }; }
+  render();
+}
+function vitrolaMonthCard(a, b, span = 's4') {
+  const T = 'Vitrola · mês', V = VITM[a + '|' + b];
+  if (!V) { vitLoad(a, b); return card('vitrola', empty('Carregando…'), { span, title: T }); }
+  if (V.busy) return card('vitrola', empty('Carregando…'), { span, title: T });
+  if (V.err) return card('vitrola', `<div class="err">${esc(V.err)}</div>`, { span, title: T });
+  const done = V.al.filter(x => x.status === 'concluido' && x.completed_at >= a && x.completed_at <= b), now = V.al.filter(x => x.status === 'ouvindo');
+  const rated = new Set(V.tr.map(t => t.album_id)), ratedN = rated.size, nTracks = V.tr.length;
+  const avgOf = id => { const r = V.tr.filter(t => t.album_id === id).map(t => +t.rating); return r.length ? sum(r) / r.length : null; };
+  const albums = [...done, ...V.al.filter(x => rated.has(x.id) && !done.includes(x))];
+  const tile = x => { const cov = safeUrl(x.itunes_cover_url) || safeUrl(x.cover_url), av = avgOf(x.id); return `<a class="pfilm sq" href="${esc(APPS.vitrola.url)}" target="_blank" rel="noopener" title="${esc(x.title)} · ${esc(x.artist || '')}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : '<span class="nocov">💿</span>'}<b>${esc(x.title)}</b><small>${esc(x.artist || '')}${av != null ? ' · ★ ' + av.toFixed(1) : ''}</small></a>`; };
+  const kv = `<div class="kv kv3" style="margin-top:0"><div><small>Ouvidos</small><b>${done.length}</b></div><div><small>Com nota</small><b>${ratedN}</b></div><div><small>Playlists</small><b>${V.pl.length}</b></div></div>`;
+  const sub = `<p class="muted" style="font-size:12px;margin:6px 0 8px">${nTracks ? nTracks + ' faixa(s) avaliada(s)' : 'Nenhuma faixa avaliada'}${now.length ? ' · ouvindo agora: ' + esc(now.slice(0, 2).map(x => x.title).join(', ')) : ''}</p>`;
+  const pls = V.pl.length ? `<div class="agday" style="margin-top:10px">Playlists novas</div><div>${V.pl.map(p => `<span class="tag">🎧 ${esc(p.name)}${p.month_label ? ' · ' + esc(p.month_label) : ''}</span>`).join('')}</div>` : '';
+  return card('vitrola', kv + sub + (albums.length ? `<div class="pfilms pfm">${albums.map(tile).join('')}</div>` : '') + pls, { span, title: T });
+}
+function bolsoMonthCard(a, b, span = 's4') {
+  const S = D.bolso, T = 'Bolso · mês'; if (!S) return card('bolso', errOf('bolso') || empty('Carregando…'), { span, title: T });
+  const m = a.slice(0, 7), tx = (S.tx || []).filter(t => t && !t.deleted && typeof t.date === 'string' && t.date.slice(0, 7) === m);
+  const exp = tx.filter(t => t.kind === 'expense'), inc = tx.filter(t => t.kind === 'income'), out = sum(exp.map(t => +t.amount || 0)), inn = sum(inc.map(t => +t.amount || 0));
+  const cats = {}; exp.forEach(t => { const c = t.category || 'Outros'; cats[c] = (cats[c] || 0) + (+t.amount || 0); });
+  const ub = sum(exp.filter(t => UBER_RE.test(t.desc || '')).map(t => +t.amount || 0));
+  const budget = (S.budget || []).filter(x => x.month === m), goals = S.goals || [];
+  const boxBal = id => { const bx = (S.boxes || []).find(x => x.id === id); if (!bx) return 0; return (+bx.opening || 0) + sum((S.tx || []).filter(t => t.box === id && t.date <= today()).map(t => t.kind === 'deposit' ? +t.amount : t.kind === 'withdraw' ? -t.amount : 0)); };
+  const kv = `<div class="kv kv3 kvm" style="margin-top:0"><div><small>Entrou</small><b>${brl(inn)}</b></div><div><small>Saiu</small><b>${brl(out)}</b></div><div><small>Saldo</small><b style="color:${inn - out >= 0 ? '#4f8a5f' : '#d0582f'}">${brl(inn - out)}</b></div></div>`;
+  const bH = budget.length ? `<div class="agday" style="margin-top:12px">Limites do mês</div>` + budget.map(x => { const used = cats[x.category] || 0, over = used > x.limit; return `<div style="margin:6px 0"><div class="pxrow"><span>${esc(x.category)}</span><b style="${over ? 'color:#d0582f' : ''}">${brl(used)} / ${brl(x.limit)}</b></div>${bar(pct(used, x.limit), over ? '#d0582f' : '#b48a2c')}</div>`; }).join('') : '';
+  const gH = goals.length ? `<div class="agday" style="margin-top:12px">Metas</div>` + goals.map(g => { const v = g.box ? boxBal(g.box) : +g.saved || 0; return `<div style="margin:6px 0"><div class="pxrow"><span>${esc(g.name)}</span><b>${brl(v)} / ${brl(g.target)}</b></div>${bar(pct(v, g.target), '#4f8a5f')}<small class="muted">${v >= g.target ? 'Meta alcançada ✓' : 'Faltam ' + brl(g.target - v)}${g.deadline ? ' · até ' + esc(br(g.deadline)) : ''}</small></div>`; }).join('') : '';
+  const top = Object.entries(cats).sort((x, y) => y[1] - x[1]).slice(0, 5), mx = top[0]?.[1] || 1;
+  const cH = top.length ? `<div class="agday" style="margin-top:12px">Onde mais gastei</div>` + top.map(([c, v]) => `<div class="pxrow"><span>${esc(c)}</span><b>${brl(v)}</b></div><div class="bar" style="margin:2px 0 6px"><i style="width:${v / mx * 100}%;background:#b48a2c"></i></div>`).join('') + (ub ? `<small class="muted">🚗 Uber e corridas no mês: ${brl(ub)}</small>` : '') : '';
+  const none = !budget.length && !goals.length ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Nenhum limite ou meta cadastrado no Bolso.</p>` : '';
+  return card('bolso', kv + bH + gH + cH + none, { span, title: T });
+}
+function pixelMonthCard(a, b, span = 's4') {
+  const T = 'Pixel · mês'; if (!D.pixelDays) return card('pixel', errOf('pixelDays') || empty('Carregando…'), { span, title: T });
+  const dayTot = d => { const r = D.pixelDays.filter(x => x.day === d); return r.length ? sum(r.map(x => x.total)) : null; };
+  const weeks = []; for (let w = monday(a); w <= b; w = addDays(w, 7)) { const ds = Array.from({ length: 7 }, (_, i) => addDays(w, i)).filter(d => d >= a && d <= b && d <= today()), v = ds.map(dayTot).filter(x => x != null); weeks.push({ w, n: v.length, avg: v.length ? sum(v) / v.length : null, tot: sum(v) }); }
+  const had = weeks.filter(x => x.avg != null); if (!had.length) return card('pixel', empty('Sem tempo de tela registrado neste mês.'), { span, title: T });
+  const mx = Math.max(...had.map(x => x.avg)), tot = sum(had.map(x => x.tot)), days = sum(had.map(x => x.n));
+  const m = new Map(); D.pixelDays.filter(x => x.day >= a && x.day <= b).forEach(r => (r.apps || []).forEach(x => { const o = m.get(x.package) || { name: x.name || x.package, min: 0 }; o.min += Number(x.minutes) || 0; m.set(x.package, o); }));
+  const apps = [...m.values()].sort((x, y) => y.min - x.min).slice(0, 4), amx = apps[0]?.min || 1;
+  const wH = weeks.map(x => `<div class="pw-row"><span>${esc(br(x.w))}–${esc(br(addDays(x.w, 6)))}</span><i class="pw-b"><u style="width:${x.avg != null ? x.avg / mx * 100 : 0}%"></u></i><b>${x.avg != null ? hm(x.avg) + '/dia' : '—'}</b></div>`).join('');
+  return card('pixel', `<div class="kv kv3" style="margin-top:0"><div><small>No mês</small><b>${hm(tot)}</b></div><div><small>Média/dia</small><b>${hm(tot / days)}</b></div><div><small>Dias</small><b>${days}</b></div></div><div class="agday" style="margin-top:12px">Por semana</div>${wH}<div class="agday" style="margin-top:12px">Apps do mês</div>${apps.map(x => `<div class="pxrow"><span>${esc(String(x.name).replace(/^\w/, c => c.toUpperCase()))}</span><b>${hm(x.min)}</b></div><div class="bar" style="margin:2px 0 6px"><i style="width:${x.min / amx * 100}%;background:#8463c4"></i></div>`).join('')}`, { span, title: T });
+}
+function mareMonthCard(a, b, span = 's4') {
+  const T = 'Maré · mês'; if (D.emo == null && D.well == null) return card('mare', errOf('emo', 'well') || empty('Carregando…'), { span, title: T });
+  const t0 = today(), fams = {}; let anx = 0, conf = 0, reg = 0;
+  const cell = d => {
+    let es = (D.emo || []).filter(e => e.date === d); if (es.some(e => e.period === 'daily')) es = es.filter(e => e.period === 'daily');
+    const w = (D.well || []).find(x => x.date === d)?.details; if (es.length || w) reg++;
+    es.forEach(e => { if (MARE_FAM[e.family]) fams[e.family] = (fams[e.family] || 0) + 1; });
+    if (w?.anxiety?.occurred === true) anx += w.anxiety.count || 1;
+    if (w?.conflict?.occurred === true || (w?.conflict?.events || []).length) conf += (w.conflict.events || []).length || 1;
+    const f = es[0] ? MARE_FAM[es[0].family] : null, h = mareVals(w, 'health').at(-1);
+    return `<span class="mm-c${d === t0 ? ' now' : ''}${d > t0 ? ' fut' : ''}" title="${esc(brDay(d))}${es.length ? ' · ' + esc(es.map(y => y.specific || y.group_name || MARE_FAM[y.family]?.[0]).join(', ')) : ''}"><i style="${f ? 'background:' + f[1] : ''}" class="${f ? '' : 'e'}">${MARE_HEALTH[h] ? MARE_HEALTH[h][0] : ''}</i><small>${+d.slice(8)}</small></span>`;
+  };
+  const first = (pd(a).getDay() + 6) % 7, days = []; for (let d = a; d <= b; d = addDays(d, 1)) days.push(d);
+  const grid = `<div class="mm-grid">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(x => `<b>${x}</b>`).join('')}${'<span></span>'.repeat(first)}${days.map(cell).join('')}</div>`;
+  const top = Object.entries(fams).sort((x, y) => y[1] - x[1]).slice(0, 3);
+  const tags = `<div style="margin-top:10px">${top.map(([f, n]) => `<span class="tag" style="background:${MARE_FAM[f][1]}">${esc(MARE_FAM[f][0])} · ${n}</span>`).join('')}${anx ? `<span class="tag warn">${anx} crise(s) de ansiedade</span>` : reg ? '<span class="tag ok">Sem crises</span>' : ''}${conf ? `<span class="tag bad">${conf} conflito(s)</span>` : reg ? '<span class="tag ok">Sem conflitos</span>' : ''}</div><p class="muted" style="font-size:11px;margin:6px 0 0">${reg} dia(s) registrados · cor = emoção principal · emoji = saúde</p>`;
+  return card('mare', grid + tags, { span, title: T });
+}
+function sequenciaMonthCard(a, b, span = 's4') {
+  const T = 'Sequência · mês'; if (!D.seqDaily) return card('sequencia', errOf('seqDaily') || empty('Carregando…'), { span, title: T });
+  const by = Object.fromEntries(D.seqDaily.map(r => [r.day, r.data || {}])), t0 = today(), days = []; for (let d = a; d <= b; d = addDays(d, 1)) days.push(d);
+  const row = (label, k) => { let T2 = 0, D2 = 0, S2 = 0, n = 0, full = 0; const dots = days.map(d => { const x = by[d]?.[k]; if (d > t0) return '<i class="fut"></i>'; if (!x || !x.total) return `<i class="nd" title="${esc(brDay(d))}: sem registro"></i>`; n++; T2 += x.total; D2 += x.done || 0; S2 += x.skip || 0; const f = (x.done || 0) / x.total; if (f >= 1) full++; return `<i style="background:color-mix(in srgb,#4f8a5f ${Math.round(25 + f * 75)}%,#fff)" title="${esc(brDay(d))}: ✓${x.done || 0} ✗${x.skip || 0} de ${x.total} · ${Math.round(f * 100)}%"></i>`; }).join('');
+    return `<div class="sm-row"><div class="sw-lab"><b>${label}</b><small>${n ? `${Math.round(pct(D2, T2))}% feito · ✓${D2} ✗${S2} · ${full} dia(s) completos` : 'sem registro'}</small></div><div class="sm-dots">${dots}</div></div>`; };
+  return card('sequencia', row('Rotina', 'today') + row('Casa', 'house') + `<small class="seqmeta">Cada bolinha é um dia: quanto mais verde, mais da rotina foi feita.</small>`, { span, title: T });
+}
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroLongo, 'mes', a, b)}${safe(piaoCard, piaoKey('mes', ref), 's4')}
   ${safe(todoistCard, 'mes', a, b, 's12')}
-  ${safe(pipocaMonthCard, a, b)}${safe(maratonaMonthCard, a, b)}${safe(estanteMonthCard, a, b)}
-  ${safe(ensaioMonthCard, a, b, 's8')}${safe(penduloCard, a, b)}
+  ${safe(pipocaMonthCard, a, b, 's3 mrowm')}${safe(maratonaMonthCard, a, b, 's3 mrowm')}${podCard('prosa', a, b, true, 's3 mrowm')}${podCard('diva', a, b, true, 's3 mrowm')}
+  ${safe(estanteMonthCard, a, b, 's4 mrowm')}${safe(vitrolaMonthCard, a, b, 's4 mrowm')}${safe(ensaioMonthCard, a, b, 's4 mrowm')}
+  ${safe(bolsoMonthCard, a, b)}${safe(pixelMonthCard, a, b)}${safe(fichCard, r, 's4', [a, b])}
+  ${safe(penduloCard, a, b)}${safe(mareMonthCard, a, b)}${safe(sequenciaMonthCard, a, b)}
   ${safe(garimpoCard, a, b)}${safe(pautaCard, r, 's4')}</div>`;
 }
 function viewLongo(v) {
