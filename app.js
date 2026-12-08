@@ -1551,14 +1551,15 @@ function astralMonthCard(a, b, span = 's4 astrow') {
 }
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
-  return `<div class="grid">${safe(heroLongo, 'mes', a, b, 's8')}<div class="s4 colstack">${safe(piaoCard, piaoKey('mes', ref), 's12')}${safe(ringSemana, a, b, true, 's12')}</div>
+  return `<div class="grid">${safe(heroLongo, 'mes', a, b, 's8')}${safe(piaoCard, piaoKey('mes', ref), 's4')}
+  ${safe(astralMonthCard, a, b, 's8 fillrow')}${safe(ringSemana, a, b, true, 's4')}
   ${safe(todoistCard, 'mes', a, b, 's12')}
   ${safe(pipocaMonthCard, a, b, 's3 mrowm')}${safe(maratonaMonthCard, a, b, 's3 mrowm')}${podCard('prosa', a, b, true, 's3 mrowm')}${podCard('diva', a, b, true, 's3 mrowm')}
   ${safe(estanteMonthCard, a, b, 's4 mrowm')}${safe(vitrolaMonthCard, a, b, 's4 mrowm')}${safe(ensaioMonthCard, a, b, 's4 mrowm')}
   ${safe(bolsoMonthCard, a, b)}${safe(pixelMonthCard, a, b)}${safe(fichCard, r, 's4', [a, b])}
   ${safe(penduloCard, a, b)}${safe(mareMonthCard, a, b, 's4')}<div class="s4 colstack">${safe(sequenciaMonthCard, a, b, 's12')}${quickMes(true)}</div>
   ${safe(pautaWeekCard, a, 's4', b)}${safe(camarimWeekCard, a, 's4', b)}${safe(postalMonthCard, a, b)}
-  ${spanAs(safe(garimpoCard, a, b), 's8')}${safe(astralMonthCard, a, b)}</div>`;
+  ${spanAs(safe(garimpoCard, a, b), 's12')}</div>`;
 }
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
