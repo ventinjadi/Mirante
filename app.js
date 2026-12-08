@@ -1156,7 +1156,7 @@ function viewSemana() {
 /* troca a largura de um cartão já pronto (para cartões sem parâmetro de largura) */
 const spanAs = (html, span) => String(html).replace(/^(\s*<section class="card )s\d+/, '$1' + span);
 function quickMes(compact = false) {
-  const q = [['piao', 'Metas no Pião', 't-peach'], ['bolso', 'Abrir o Bolso', 't-butter'], ['pendulo', 'Abrir o Pêndulo', 't-lilac'], ['garimpo', 'Abrir o Garimpo', 't-rose'], ['pauta', 'Planejar posts', 't-blue']];
+  const q = [['podio', 'Abrir o Pódio', 't-peach'], ['pulso', 'Abrir o Pulso', 't-butter'], ['cuidado', 'Abrir o Cuidado', 't-lilac'], ['pauta', 'Planejar posts', 't-blue']];
   return `<section class="card ${compact ? 's12 qcomp' : 's3'}"><h2 style="margin-bottom:${compact ? 8 : 12}px">Ações rápidas</h2><div class="quick ${compact ? '' : 'quick1'}">${q.map(([k, t, c]) => `<a class="${c}" href="${APPS[k].url}" target="_blank" rel="noopener"><img src="${esc(APPS[k].icon)}" alt="">${esc(t)}</a>`).join('')}</div></section>`;
 }
 function quickSemana() {
