@@ -1186,7 +1186,7 @@ function heroLongo(v, a, b, span = 's8') {
     const mo = moonsOfMonth(a, b), nowD = new Date();
     const moons = mo ? `<div class="hm-moons">${mo.map(m => `<span class="${m.date < nowD ? 'past' : ''}" title="${esc(m.n)} · ${esc(m.date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}"><i>${m.icon}</i><b>${String(m.date.getDate()).padStart(2, '0')}</b><small>${esc(m.n.replace('Quarto ', '').replace('Lua ', ''))}</small></span>`).join('')}</div>` : '';
     const swap = all.length > 1 ? `<button class="btn" style="background:#fff9" data-act="quote-swap" data-field="quoteMonth" data-week="${a}" data-cur="${esc(qq.id || qq._id)}"${quoteBusy ? ' disabled' : ''}>↻ Trocar</button>` : '';
-    return `<section class="card hero ${span} herom"><div class="hm-top">${cd}<div><div class="eyebrow">${esc(rangeLabel(v, ref))}</div><div class="hm-pct">${esc(q2)}</div><small class="hm-pi">${G.length ? ok + ' de ' + G.length + ' metas do Pião em dia' : 'Sem metas no Pião'}</small></div></div>${qq ? `<div class="hm-q">“${esc(qq.text)}”</div><div class="meta">${esc([qq.author, qq.title].filter(Boolean).join(' · '))}${P.last ? ' · frase do mês passado' : ''}</div>` : ''}${moons}<div style="display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:1;margin-top:10px"><a class="btn" href="${APPS.grifo.url}" target="_blank" rel="noopener">Abrir o Grifo ↗</a>${swap}</div>${deco}</section>`;
+    return `<section class="card hero ${span} herom"><div class="hm-top">${cd}<div><div class="eyebrow">${esc(rangeLabel(v, ref))}</div><div class="hm-pct">${esc(q2)}</div><small class="hm-pi">${G.length ? ok + ' de ' + G.length + ' metas do Pião em dia' : 'Sem metas no Pião'}</small></div></div>${qq ? `<div><div class="hm-q">“${esc(qq.text)}”</div><div class="meta">${esc([qq.author, qq.title].filter(Boolean).join(' · '))}${P.last ? ' · frase do mês passado' : ''}</div></div>` : ''}${moons}<div style="display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:1;margin-top:10px"><a class="btn" href="${APPS.grifo.url}" target="_blank" rel="noopener">Abrir o Grifo ↗</a>${swap}</div>${deco}</section>`;
   }
   return `<section class="card hero ${span} withmoon${span === 's4' ? ' herosm' : ''}">${cd}<div class="eyebrow">${esc(rangeLabel(v, ref))}</div><div class="quote">${esc(q2)}</div><div class="meta">${G.length ? ok + ' de ' + G.length + ' metas do Pião em dia ou concluídas.' : 'Nenhuma meta do Pião para este período.'}</div><a class="btn" href="${APPS.piao.url}" target="_blank" rel="noopener">Abrir o Pião ↗</a>${deco}</section>`;
 }
@@ -1546,7 +1546,7 @@ function astralMonthCard(a, b, span = 's4 astrow') {
 }
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
-  return `<div class="grid">${safe(heroLongo, 'mes', a, b, 's4')}${safe(piaoCard, piaoKey('mes', ref), 's4')}${safe(ringSemana, a, b, true, 's4')}
+  return `<div class="grid">${safe(heroLongo, 'mes', a, b, 's8')}<div class="s4 colstack">${safe(piaoCard, piaoKey('mes', ref), 's12')}${safe(ringSemana, a, b, true, 's12')}</div>
   ${safe(todoistCard, 'mes', a, b, 's12')}
   ${safe(pipocaMonthCard, a, b, 's3 mrowm')}${safe(maratonaMonthCard, a, b, 's3 mrowm')}${podCard('prosa', a, b, true, 's3 mrowm')}${podCard('diva', a, b, true, 's3 mrowm')}
   ${safe(estanteMonthCard, a, b, 's4 mrowm')}${safe(vitrolaMonthCard, a, b, 's4 mrowm')}${safe(ensaioMonthCard, a, b, 's4 mrowm')}
