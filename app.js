@@ -400,7 +400,9 @@ function astralDay(d) {
   if (astralCache.k === k) return astralCache.v;
   const [y, m, dd] = d.split('-').map(Number), date = new Date(y, m - 1, dd, 12);
   const nat = C.natal(p), sj = C.saju(p), mi = C.moonInfo(date), da = C.dayAreas(nat, sj, d, date);
-  astralCache = { k, v: { mi, sign: C.SIGNS[mi.sign]?.n, ...da } };
+  let until = null;
+  for (let i = 1; i <= 12; i++) { const x = addDays(d, i), [yy, mm, ddd] = x.split('-').map(Number); if (C.moonInfo(new Date(yy, mm - 1, ddd, 12)).name !== mi.name) { until = addDays(x, -1); break; } }
+  astralCache = { k, v: { mi, until, sign: C.SIGNS[mi.sign]?.n, ...da } };
   return astralCache.v;
 }
 /* desenho da Lua como vista do Brasil (hemisfério sul: o lado iluminado aparece invertido) */
@@ -417,7 +419,7 @@ function heroDia(d) {
   const A = astralDay(d);
   if (!A) return `<section class="card hero s8"><div class="eyebrow">${esc(longDay(d))}</div><div class="quote">Um dia de cada vez, com calma e intenção.</div><div class="meta">${D.astral?.profile ? 'Carregando o céu do dia…' : 'Cadastre seu mapa no Astral para ver o texto do dia aqui.'}</div><a class="btn" href="${APPS.astral.url}" target="_blank" rel="noopener">Abrir o Astral ↗</a>${deco}</section>`;
   const tone = lv => lv === 0 ? 'ok' : lv === 2 ? 'warn' : '';
-  return `<section class="card hero s8 withmoon"><div class="moonbox" title="${esc(A.mi.name)} · ${Math.round(A.mi.ill * 100)}% iluminada">${moonSvg(A.mi.phase)}<small>${esc(A.mi.name)}</small></div><div class="eyebrow">Astral · ${esc(A.mi.icon || '')} ${esc(A.mi.name)} em ${esc(A.sign || '')} · ${Math.round(A.mi.ill * 100)}% iluminada</div><div class="quote sm">${esc(A.summary)}</div><div class="chips">${A.areas.map(a => `<span class="tag ${tone(a.lv)}" title="${esc(a.text)}">${esc(a.i)} ${esc(a.n)}: ${esc(a.label)}</span>`).join('')}</div><a class="btn" href="${APPS.astral.url}" target="_blank" rel="noopener">Ver o dia no Astral ↗</a>${deco}</section>`;
+  return `<section class="card hero s8 withmoon"><div class="moonbox" title="${esc(A.mi.name)} · ${Math.round(A.mi.ill * 100)}% iluminada${A.until ? ' · até ' + esc(brDay(A.until)) : ''}">${moonSvg(A.mi.phase)}<small>${esc(A.mi.name)}</small>${A.until ? `<small class="moonuntil">${A.until === d ? 'último dia' : 'até ' + esc(br(A.until))}</small>` : ''}</div><div class="eyebrow">Astral · ${esc(A.mi.icon || '')} ${esc(A.mi.name)} em ${esc(A.sign || '')} · ${Math.round(A.mi.ill * 100)}% iluminada</div><div class="quote sm">${esc(A.summary)}</div><div class="chips">${A.areas.map(a => `<span class="tag ${tone(a.lv)}" title="${esc(a.text)}">${esc(a.i)} ${esc(a.n)}: ${esc(a.label)}</span>`).join('')}</div><a class="btn" href="${APPS.astral.url}" target="_blank" rel="noopener">Ver o dia no Astral ↗</a>${deco}</section>`;
 }
 const URINE = ['#f8f5df', '#f7eba4', '#f5e278', '#edd34c', '#deb82c', '#c99a21', '#ad761c', '#895019'], URINE_N = ['Quase transparente', 'Amarelo muito claro', 'Amarelo claro', 'Amarelo', 'Amarelo intenso', 'Amarelo escuro', 'Âmbar', 'Âmbar escuro'];
 const BRISTOL = ['Bolinhas duras separadas', 'Alongado com caroços', 'Alongado com rachaduras', 'Liso e macio', 'Pedaços macios', 'Pastoso e irregular', 'Líquido'];
