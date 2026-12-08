@@ -1605,12 +1605,31 @@ async function syncPins(force) {
   } catch (e) { E.pins = e.message; }
   pinsBusy = false; render();
 }
+// imagem de cada dia: só repete depois de passar por todas (olha os dias anteriores, até o tamanho da pasta)
+let pinSeqMemo = { sig: '', m: {} };
+function pinForDay(d, pins, mem) {
+  const n = pins.length, keys = new Set(pins.map(x => x.key)), sig = n + '|' + pins[0].key + '|' + JSON.stringify(mem);
+  if (pinSeqMemo.sig !== sig) pinSeqMemo = { sig, m: {} };
+  const memo = pinSeqMemo.m;
+  if (memo[d]) return pins.find(x => x.key === memo[d]);
+  const start = addDays(d < today() ? d : today(), -n), seq = [];
+  for (let x = start; x <= d; x = addDays(x, 1)) {
+    let k = memo[x] || (keys.has(mem[x]) ? mem[x] : null);
+    if (!k && x >= addDays(today(), -2) || !k && x === d) {
+      const used = new Set(seq.slice(-(n - 1)).filter(Boolean)), free = pins.filter(y => !used.has(y.key));
+      const pool = free.length ? free : pins; k = pool[seeded('pin' + x, pool.length)].key;
+    }
+    if (k) memo[x] = k;
+    seq.push(k);
+  }
+  return pins.find(x => x.key === memo[d]) || pins[0];
+}
 let pinEdit = null;
 function pinCard(d, top) {
   const M = D.mirante || {}, pins = (M.pins || []).filter(p => safeUrl(p.img)).sort((a, b) => a.key.localeCompare(b.key));
   const board = M.pinsBoard || 'ventinjadi/frases', href = 'https://br.pinterest.com/' + board + '/';
   if (!pins.length) return card('pinterest', E.pins ? `<div class="err">${esc(E.pins)}</div>` : empty(pinsBusy || !D.mirante ? 'Buscando as imagens do Pinterest…' : 'Nenhuma imagem encontrada na pasta.'), { href });
-  const p = pins.find(x => x.key === M.pinDay?.[d]) || pins[seeded('pin' + d, pins.length)], ed = pinEdit?.key === p.key ? pinEdit : null;
+  const p = pinForDay(d, pins, M.pinDay || {}), ed = pinEdit?.key === p.key ? pinEdit : null;
   if (M.pinDay?.[d] !== p.key && d <= today()) pinRemember(d, p.key);
   const pos = ed || M.pinPos?.[p.key] || { x: 50, y: 50 };
   return `<div class="card s4 pinfull${ed ? ' editing' : ''}" data-pin="${esc(p.key)}" data-href="${esc(safeUrl(p.link) || href)}" title="${ed ? '' : 'Toque para abrir · dois toques para ajustar a posição'}"><img src="${esc(p.img)}" alt="Frase do dia, da pasta Frases do Pinterest" loading="lazy" draggable="false" style="object-position:${+pos.x}% ${+pos.y}%"><span class="pinlabel">Frase do dia ${ed ? '· arraste a imagem' : '↗'}</span>${ed || pins.length < 2 ? '' : `<button class="pinswap" data-act="pin-swap" data-day="${d}" data-cur="${esc(p.key)}" title="Trocar a imagem de hoje"${pinSwapBusy ? ' disabled' : ''}>↻ Trocar</button>`}${ed ? `<div class="pinbar"><button data-act="pin-reset">Centralizar</button><button data-act="pin-cancel">Cancelar</button><button class="primary" data-act="pin-save">Salvar</button></div>` : ''}</div>`;
@@ -1635,7 +1654,9 @@ function pickRemember(field, k, val) {
 }
 const pinRemember = (d, key) => pickRemember('pinDay', d, key);
 async function swapPin(d, cur) {
-  const pins = (D.mirante?.pins || []).filter(p => safeUrl(p.img) && p.key !== cur);
+  const all = (D.mirante?.pins || []).filter(p => safeUrl(p.img) && p.key !== cur), mem = D.mirante?.pinDay || {};
+  const used = new Set(Array.from({ length: all.length }, (_, i) => mem[addDays(d, -1 - i)] || mem[addDays(d, 1 + i)]).filter(Boolean));
+  const pins = all.filter(p => !used.has(p.key)).length ? all.filter(p => !used.has(p.key)) : all;
   if (!pins.length || pinSwapBusy) return;
   const pick = pins[Math.floor(Math.random() * pins.length)], prev = D.mirante;
   const days = Object.fromEntries(Object.entries({ ...(D.mirante?.pinDay || {}), [d]: pick.key }).filter(([k]) => k >= addDays(today(), -90)));
