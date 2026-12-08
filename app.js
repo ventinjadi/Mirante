@@ -1105,11 +1105,12 @@ function ensaioWeekCard(a, span = 's6') {
   const extra = it.filter(x => isRead(x) && !inW(x));
   const g0 = S.weekGoals?.[a], goal = Number.isInteger(g0) && g0 >= 0 ? g0 : Number(S.weekly) || 0, nRead = it.filter(isRead).length;
   const mins = sel.reduce((n, x) => n + (Number(x.minutes) || 0), 0);
-  const tile = x => { const done = x.status === 'done', cov = safeUrl(x.cover), ic = ['Palestra', 'Entrevista', 'Debate'].includes(x.type) ? '🎤' : '📰';
-    return `<a class="mweek${done ? ' done' : ''}" href="${esc(safeUrl(x.url) || APPS.ensaio.url)}" target="_blank" rel="noopener">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">${ic}</span>`}<span class="t"><b>${esc(x.title)}</b><small>${esc([x.source, x.type, x.minutes ? x.minutes + ' min' : ''].filter(Boolean).join(' · '))}</small><small class="st">${done ? '✅ lido' + (x.completed ? ' ' + esc(brDay(String(x.completed).slice(0, 10))) : '') : 'a ler'}</small></span></a>`; };
+  const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  const tile = x => { const done = x.status === 'done', ic = ['Palestra', 'Entrevista', 'Debate'].includes(x.type) ? '🎤' : x.type === 'Livro' ? '📖' : '📰', site = x.source || host(x.url);
+    return `<a class="ens${done ? ' done' : ''}" href="${esc(safeUrl(x.url) || APPS.ensaio.url)}" target="_blank" rel="noopener"><span class="ens-top"><em>${ic} ${esc(x.type || 'Texto')}</em>${x.minutes ? `<i>⏱ ${esc(x.minutes)} min</i>` : ''}</span><b class="ens-t">${esc(x.title)}</b>${x.author ? `<span class="ens-a">por ${esc(x.author)}</span>` : ''}<span class="ens-f">${site ? `<span class="ens-s">↗ ${esc(site)}</span>` : '<span></span>'}<span class="ens-st">${done ? '✓ lido' + (x.completed ? ' ' + esc(br(String(x.completed).slice(0, 10))) : '') : 'a ler'}</span></span></a>`; };
   if (!sel.length && !extra.length) return card('ensaio', empty('Nenhum texto escolhido para esta semana no Ensaio.'), { span, title: T });
   const head = `<div class="mhead"><b>${nRead} de ${goal || sel.length}</b> textos lidos${goal ? ' · meta da semana' : ' · da seleção'}${mins ? ' · ' + mins + ' min previstos' : ''}${bar(pct(nRead, goal || sel.length), '#34483e')}</div>`;
-  return card('ensaio', head + `<div class="mweeks">${sel.map(tile).join('')}</div>` + (extra.length ? `<div class="agday" style="margin-top:12px">Lidos fora da seleção</div><div class="mweeks">${extra.map(tile).join('')}</div>` : ''), { span, title: T });
+  return card('ensaio', head + `<div class="enss">${sel.map(tile).join('')}</div>` + (extra.length ? `<div class="agday" style="margin-top:12px">Lidos fora da seleção</div><div class="enss">${extra.map(tile).join('')}</div>` : ''), { span, title: T });
 }
 function viewSemana() {
   const [a, b] = rangeOf('semana', ref), r = refIn(a, b);
