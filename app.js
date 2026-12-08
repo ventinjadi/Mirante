@@ -687,9 +687,9 @@ function estanteWeekCard(a, span = 's6') {
   const head = `<div class="kv" style="margin-top:0"><div><small>Li na semana</small><b>${read} pág.</b></div><div><small>Planejei</small><b>${plan ? plan + ' pág.' : '—'}</b></div></div>${plan ? `<div style="margin:8px 0 10px">${bar(pct(read, plan), '#c9921a')}<small>${read >= plan ? 'Plano da semana cumprido ✓' : Math.round(pct(read, plan)) + '% do planejado · faltam ' + (plan - read) + ' páginas'}</small></div>` : ''}`;
   return card('estante', head + (rows.length ? `<div class="ewks">${rows.map(tile).join('')}</div>` : empty('Nenhum livro planejado ou lido nesta semana.')), { span, title: T });
 }
-function pautaWeekCard(a, span = 's12') {
-  const P = D.pauta, T = 'Pauta · postagens da semana'; if (!P) return card('pauta', errOf('pauta') || empty('Carregando…'), { span, title: T });
-  const b = addDays(a, 6), posts = (P.posts || []).filter(p => p.status === 'publicado' && p.date >= a && p.date <= b).sort((x, y) => x.date.localeCompare(y.date) || String(x.created || '').localeCompare(String(y.created || '')));
+function pautaWeekCard(a, span = 's12', end = null) {
+  const P = D.pauta, T = end ? 'Pauta · postagens do mês' : 'Pauta · postagens da semana'; if (!P) return card('pauta', errOf('pauta') || empty('Carregando…'), { span, title: T });
+  const b = end || addDays(a, 6), posts = (P.posts || []).filter(p => p.status === 'publicado' && p.date >= a && p.date <= b).sort((x, y) => x.date.localeCompare(y.date) || String(x.created || '').localeCompare(String(y.created || '')));
   const chCount = {}; posts.forEach(p => (p.channels || []).forEach(c => chCount[c] = (chCount[c] || 0) + 1));
   const items = posts.map(p => {
     const media = (D.pautaMedia || []).filter(m => m.post_id === p.id).sort((x, y) => String(x.created_at).localeCompare(String(y.created_at))), m = media[0];
@@ -699,10 +699,10 @@ function pautaWeekCard(a, span = 's12') {
     return `<a class="pw-post" href="${esc(APPS.pauta.url)}" target="_blank" rel="noopener"><span class="pw-ph">${shot}${media.length > 1 ? `<i>${media.length}</i>` : ''}</span><b>${esc(title)}</b><small>${esc(brDay(p.date))}</small><span class="pw-ch">${(p.channels || []).map(c => { const C = PAUTA_CH[c] || [c, '#7d3a2a']; return `<em style="background:${C[1]}">${esc(C[0])}</em>`; }).join('')}</span></a>`;
   }).join('');
   if (items) setTimeout(hydratePhotos, 0);
-  const st = pautaStatus(a) || [];
+  const st = pautaStatus(end ? refIn(a, end) : a) || [];
   const goals = st.length ? `<div class="pg-goals">${st.map(x => { const C = PAUTA_CH[x.c] || [PAUTA[x.c] || x.c, '#7d3a2a'], ok = x.done >= x.g.target; return `<div class="pg-g${ok ? ' ok' : ''}" title="${esc(C[0])}: ${x.done} de ${x.g.target} ${x.g.period === 'week' ? 'na semana' : 'no mês'}${x.plan ? ' · ' + x.plan + ' na fila' : ''}"><span><b style="color:${C[1]}">${esc(C[0])}</b> ${x.done}/${x.g.target}<small>${x.g.period === 'week' ? 'sem.' : 'mês'}</small>${ok ? ' ✓' : ''}</span><i><u style="width:${Math.min(100, pct(x.done, x.g.target))}%;background:${C[1]}"></u></i></div>`; }).join('')}</div>` : '';
-  const head = `<div class="mhead"><b>${posts.length}</b> post(s) publicado(s) nesta semana</div>${goals}`;
-  return card('pauta', head + (posts.length ? `<div class="pw-grid">${items}</div>` : empty('Nenhuma postagem publicada nesta semana.')), { span, title: T });
+  const head = `<div class="mhead"><b>${posts.length}</b> post(s) publicado(s) ${end ? 'no mês' : 'nesta semana'}</div>${goals}`;
+  return card('pauta', head + (posts.length ? `<div class="pw-grid${end ? ' cmp' : ''}">${items}</div>` : empty(end ? 'Nenhuma postagem publicada neste mês.' : 'Nenhuma postagem publicada nesta semana.')), { span, title: T });
 }
 function fichCard(d, span = 's4', range = null) {
   const T = range ? 'Fichário · tarefas do mês' : 'Fichário · tarefas da semana';
@@ -827,14 +827,14 @@ function fichTasksCard(d, span = 's6') {
   const lateH = late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.slice(0, 4).map(row).join('')}</div>` : '';
   return card('fichario', head + body + lateH + (tasks.some(t => !t.est) ? `<p class="muted" style="font-size:12px;margin:8px 0 0">O tempo previsto de cada tarefa se define no Fichário, ao editar a tarefa.</p>` : ''), { span, title: 'Fichário · tarefas do dia' });
 }
-function camarimWeekCard(a, span = 's6') {
-  const T = 'Camarim · looks da semana'; if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'), { span, title: T });
-  const b = addDays(a, 6), byId = Object.fromEntries(D.camarim.map(r => [r.id, r.data || {}]));
+function camarimWeekCard(a, span = 's6', end = null) {
+  const T = end ? 'Camarim · looks do mês' : 'Camarim · looks da semana'; if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'), { span, title: T });
+  const b = end || addDays(a, 6), byId = Object.fromEntries(D.camarim.map(r => [r.id, r.data || {}]));
   const looks = D.camarim.filter(r => r.kind === 'looks' && r.data?.date >= a && r.data?.date <= b && !r.data?.deleted).map(r => r.data).sort((x, y) => x.date.localeCompare(y.date));
-  if (!looks.length) return card('camarim', empty('Nenhum look registrado nesta semana.'), { span, title: T });
+  if (!looks.length) return card('camarim', empty(end ? 'Nenhum look registrado neste mês.' : 'Nenhum look registrado nesta semana.'), { span, title: T });
   const photoOf = l => { const own = (l.photos || []).map(driveId).filter(Boolean); if (own.length) return own[Number(l.cover) || 0] || own[0]; return (l.pieces || []).map(p => driveId((byId[p]?.photos || [])[0])).filter(Boolean)[0] || ''; };
   setTimeout(hydratePhotos, 0);
-  return card('camarim', `<div class="mhead"><b>${looks.length}</b> look(s) na semana</div><div class="pw-grid">${looks.map(l => { const ph = photoOf(l); return `<a class="pw-post" href="${esc(APPS.camarim.url)}" target="_blank" rel="noopener"><span class="pw-ph">${ph ? `<img data-drive="${esc(ph)}" alt="">` : '<span style="font-size:28px">👗</span>'}</span><b>${esc(l.name || 'Look')}</b><small>${esc(brDay(l.date))}${l.rating ? ' · ' + esc(l.rating) + '/10' : ''}</small>${l.occasion || l.category ? `<small>${esc([l.occasion, l.category].filter(Boolean).join(' · '))}</small>` : ''}</a>`; }).join('')}</div>`, { span, title: T });
+  return card('camarim', `<div class="mhead"><b>${looks.length}</b> look(s) ${end ? 'no mês' : 'na semana'}</div><div class="pw-grid${end ? ' cmp' : ''}">${looks.map(l => { const ph = photoOf(l); return `<a class="pw-post" href="${esc(APPS.camarim.url)}" target="_blank" rel="noopener"><span class="pw-ph">${ph ? `<img data-drive="${esc(ph)}" alt="">` : '<span style="font-size:28px">👗</span>'}</span><b>${esc(l.name || 'Look')}</b><small>${esc(brDay(l.date))}${l.rating ? ' · ' + esc(l.rating) + '/10' : ''}</small>${l.occasion || l.category ? `<small>${esc([l.occasion, l.category].filter(Boolean).join(' · '))}</small>` : ''}</a>`; }).join('')}</div>`, { span, title: T });
 }
 function camarimCard(d, span = 's4') {
   if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'), { span });
@@ -1456,8 +1456,9 @@ function viewMes() {
   ${safe(pipocaMonthCard, a, b, 's3 mrowm')}${safe(maratonaMonthCard, a, b, 's3 mrowm')}${podCard('prosa', a, b, true, 's3 mrowm')}${podCard('diva', a, b, true, 's3 mrowm')}
   ${safe(estanteMonthCard, a, b, 's4 mrowm')}${safe(vitrolaMonthCard, a, b, 's4 mrowm')}${safe(ensaioMonthCard, a, b, 's4 mrowm')}
   ${safe(bolsoMonthCard, a, b)}${safe(pixelMonthCard, a, b)}${safe(fichCard, r, 's4', [a, b])}
-  ${safe(penduloCard, a, b)}${safe(mareMonthCard, a, b)}${safe(sequenciaMonthCard, a, b)}
-  ${safe(garimpoCard, a, b)}${safe(pautaCard, r, 's4')}</div>`;
+  ${safe(pautaWeekCard, a, 's6', b)}${safe(camarimWeekCard, a, 's6', b)}
+  ${safe(mareMonthCard, a, b, 's6')}${safe(sequenciaMonthCard, a, b, 's6')}
+  ${safe(garimpoCard, a, b)}${safe(penduloCard, a, b)}</div>`;
 }
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
