@@ -1509,6 +1509,24 @@ function postalMonthCard(a, b, span = 's4') {
   const tr = trips.length ? `<div style="margin:4px 0">${trips.map(t => `<span class="tag">✈️ ${esc(t.name)} · ${br(t.start)}${t.end !== t.start ? '–' + br(t.end) : ''}</span>`).join('')}</div>` : '';
   return card('postal', kv + tags + tr + (ex.length ? `<div class="pw-grid cmp" style="margin-top:8px">${ex.map(tile).join('')}</div>` : empty('Nenhuma experiência neste mês.')), { span, title: T });
 }
+const ASTM = {};
+function astralMonthCard(a, b, span = 's4 astrow') {
+  const T = 'Astral · mês', C = window.AstralCalc, p = D.astral?.profile;
+  if (!p) return card('astral', empty(D.astral ? 'Cadastre seu mapa no Astral.' : 'Carregando…'), { span, title: T });
+  if (!C) { loadAstral(); return card('astral', empty('Carregando o céu do mês…'), { span, title: T }); }
+  const y = +a.slice(0, 4), k = JSON.stringify(p) + y;
+  let A = ASTM[k];
+  if (!A) { try { const nat = C.natal(p), sj = C.saju(p); A = ASTM[k] = { ev: C.yearForecast(nat, y), sj, months: [...C.sajuMonths(sj, y - 1), ...C.sajuMonths(sj, y)] }; } catch (e) { return card('astral', `<div class="err">${esc(e.message)}</div>`, { span, title: T }); } }
+  const A0 = pd(a), B1 = new Date(pd(b).getTime() + 86400000);
+  const fDay = d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', ''), fTime = d => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const vs = x => String(x).replace(/([☀-⛿])/g, '$1︎');
+  const imp = e => e.weight >= 3 || e.kind === 'eclipse' || e.kind === 'ingress' || (e.kind === 'station' && e.weight >= 2) || e.kind === 'moon';
+  const ev = A.ev.filter(e => e.date >= A0 && e.date < B1 && imp(e)).sort((x, y2) => x.date - y2.date);
+  const now = new Date(), sm = A.months.filter(m => m.start < B1 && m.end > A0);
+  const sjH = sm.map(m => `<div class="as-sj${now >= m.start && now < m.end ? ' now' : ''}"><span class="as-han"><i class="el-${m.stem.el}">${m.stem.h}</i><i class="el-${m.branch.el}">${m.branch.h}</i></span><span><b>${fDay(m.start)} – ${fDay(m.end)}</b>${now >= m.start && now < m.end ? ' <em class="tag t-intenso">agora</em>' : ''}<small>${esc(m.stem.k)} ${esc(m.branch.k)} · ${esc(m.branch.a)} de ${esc(m.stem.el)}</small><small><b>${esc(m.god.n)}</b>: ${esc(m.god.t)}. No ramo, <b>${esc(m.godB.n)}</b>: ${esc(m.godB.t)}.</small></span></div>`).join('');
+  const evH = ev.map(e => `<div class="as-ev${e.date < now ? ' past' : ''}"><span class="as-g">${esc(vs(e.glyph || '•'))}</span><span><b>${esc(e.title)}</b> <em class="tag t-${esc(e.tone)}">${esc(e.tone)}</em><small>${fDay(e.date)} · ${e.date.toLocaleDateString('pt-BR', { weekday: 'short' })}${e.kind === 'moon' || e.kind === 'eclipse' ? ' · ' + fTime(e.date) : ''}</small><span class="as-t">${esc(e.text)}</span>${e.from && e.until ? `<small>⏳ de ${fDay(e.from)} a ${fDay(e.until)}</small>` : e.until ? `<small>⏳ até ${fDay(e.until)}</small>` : ''}${e.tip ? `<span class="as-tip">💡 ${esc(e.tip)}</span>` : ''}</span></div>`).join('');
+  return card('astral', `<div class="as-scroll">${sjH ? `<div class="agday" style="margin-top:0">Saju · meses solares</div>${sjH}` : ''}<div class="agday">Principais do mês · ${ev.length}</div>${evH || empty('Nada de importante neste mês.')}</div>`, { span, title: T });
+}
 function viewMes() {
   const [a, b] = rangeOf('mes', ref), r = refIn(a, b);
   return `<div class="grid">${safe(heroLongo, 'mes', a, b)}${safe(piaoCard, piaoKey('mes', ref), 's4')}
@@ -1518,7 +1536,7 @@ function viewMes() {
   ${safe(bolsoMonthCard, a, b)}${safe(pixelMonthCard, a, b)}${safe(fichCard, r, 's4', [a, b])}
   ${safe(penduloCard, a, b)}${safe(mareMonthCard, a, b, 's4')}<div class="s4 colstack">${safe(sequenciaMonthCard, a, b, 's12')}${quickMes(true)}</div>
   ${safe(pautaWeekCard, a, 's4', b)}${safe(camarimWeekCard, a, 's4', b)}${safe(postalMonthCard, a, b)}
-  ${spanAs(safe(garimpoCard, a, b), 's12')}</div>`;
+  ${spanAs(safe(garimpoCard, a, b), 's8')}${safe(astralMonthCard, a, b)}</div>`;
 }
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
