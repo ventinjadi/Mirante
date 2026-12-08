@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="141">
+<meta name="mirante-version" content="142">
 <meta name="theme-color" content="#fff8f0">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -176,7 +176,7 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .hm-act{align-items:center}.hm-moons{display:flex;flex-wrap:nowrap;gap:4px;position:relative;z-index:1;margin-left:6px}.hm-moons span{font-size:11.5px;white-space:nowrap;background:transparent;padding:0 2px;color:var(--ink)}.hm-moons .past{opacity:.45}
 @media (max-width:820px){.hm-grid{grid-template-columns:1fr;gap:14px}.hm-q{font-size:20px}}
 .fillrow{display:flex;flex-direction:column}.fillrow .as-scroll{flex:1 1 0;min-height:140px;max-height:none}@media (max-width:820px){.fillrow .as-scroll{flex:none;max-height:380px}}
-.wdm .wdq{grid-template-columns:64px minmax(0,1fr) 34px;align-items:start}.wdq-ms{display:flex;flex-direction:column;gap:3px;min-width:0}.wdq-m{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:3px}.wdq-m small{font-size:9.5px;color:var(--muted);text-transform:capitalize}.wdq .wd-dots{grid-template-columns:repeat(31,minmax(0,1fr));gap:1px;min-width:0}.wdq .wd-dots i{width:100%!important;height:auto!important;aspect-ratio:1;max-width:8px}
+.wdmq{display:flex;flex-direction:column}.wdmq>.wdq{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:8px 0;border-top:1px solid var(--line)}.wdmq>h2+.wdq{border-top:0}.wdq-hd{display:flex;align-items:baseline;justify-content:space-between}.wdq-hd .wd-l{font-size:13.5px}.wdq-hd .wd-n{font-size:12px}.wdq-hd .wd-n b{font-family:var(--serif);font-size:17px;color:var(--ink);font-weight:400}.wdq-ms{display:flex;flex-direction:column;gap:5px;min-width:0}.wdq-m{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:6px}.wdq-m small{font-size:10.5px;color:var(--muted);text-transform:capitalize}.wdq .wd-dots{grid-template-columns:repeat(31,minmax(0,1fr));gap:3px;min-width:0}.wdq .wd-dots i{width:100%!important;height:auto!important;aspect-ratio:1;max-width:14px}
 .mn-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}@media(max-width:1100px){.mn-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}.mn-per{margin-left:auto;font-size:12px}.mn-t{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-top:5px solid var(--c,var(--sage2));border-radius:16px;padding:12px 14px 12px;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}.mn-t:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(59,34,32,.07)}.mn-t:nth-child(7n+1){--c:var(--rose)}.mn-t:nth-child(7n+2){--c:var(--blue)}.mn-t:nth-child(7n+3){--c:var(--butter)}.mn-t:nth-child(7n+4){--c:var(--lilac)}.mn-t:nth-child(7n+5){--c:var(--peach)}.mn-t:nth-child(7n+6){--c:var(--sage2)}.mn-t:nth-child(7n+7){--c:var(--mint)}.mn-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}.mn-h img{width:26px;height:26px;border-radius:8px}.mn-h i{font-style:normal;margin-left:auto;color:var(--muted);font-size:12px;opacity:.6}.mn-t:hover .mn-h i{color:var(--sage);opacity:1}.mn-big{display:flex;flex-direction:column;align-items:flex-start;margin:14px 0 10px}.mn-big b{font-family:var(--serif);font-size:40px;line-height:1;font-weight:400}.mn-big small{font-size:12px;color:var(--muted);margin-top:4px}.mn-rows{margin-top:auto;display:flex;flex-direction:column;gap:4px;border-top:1px dashed var(--line);padding-top:8px}.mn-rows span{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.mn-rows small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mn-rows b{font-family:var(--serif);font-size:16px;font-weight:400}
 .mhead{font-size:13px;margin-bottom:10px}.mhead .bar{margin-top:6px}
 .mweeks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
@@ -320,6 +320,6 @@ dialog#dlg{border:0;border-radius:20px;padding:22px;width:min(440px,calc(100% - 
  <dialog id="dlg"></dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=103"></script>
+<script src="app.js?v=104"></script>
 </body>
 </html>

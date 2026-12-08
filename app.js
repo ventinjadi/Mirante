@@ -950,10 +950,10 @@ function ringSemana(a, b, month = false, span = 's4') {
   const body = rows.map(([e, n, c, f]) => {
     let ok = 0;
     const dots = days.map(d => { if (d > t0) return `<i class="fut" title="${esc(brDay(d))}"></i>`; let v = null; try { v = f(d); } catch { } if (v != null && v >= 1) ok++; const cls = v == null ? 'nd' : v >= 1 ? 'ok' : v >= .6 ? 'half' : 'low'; return `<i class="${cls}" title="${esc(brDay(d))}${v == null ? ' · sem registro' : n === 'Déficit' ? (v >= 1 ? ' · em déficit' : ' · sem déficit') : ' · ' + Math.round(v * 100) + '%'}"></i>`; }).join('');
-    if (month && days.length > 31) { const arr = dots.match(/<i[^>]*><\/i>/g) || [], byM = {}; days.forEach((d, i) => (byM[d.slice(0, 7)] ||= []).push(arr[i])); return `<div class="wd-row wdq" style="--c:${c}"><span class="wd-l">${e} ${n}</span><span class="wdq-ms">${Object.entries(byM).map(([m, l]) => `<span class="wdq-m"><small>${MES[+m.slice(5) - 1].slice(0, 3)}</small><span class="wd-dots">${l.join('')}</span></span>`).join('')}</span><span class="wd-n">${ok}/${days.filter(d => d <= t0).length}</span></div>`; }
+    if (month && days.length > 31) { const arr = dots.match(/<i[^>]*><\/i>/g) || [], byM = {}; days.forEach((d, i) => (byM[d.slice(0, 7)] ||= []).push(arr[i])); return `<div class="wdq" style="--c:${c}"><div class="wdq-hd"><span class="wd-l">${e} ${n}</span><span class="wd-n"><b>${ok}</b> de ${days.filter(d => d <= t0).length} dias</span></div><span class="wdq-ms">${Object.entries(byM).map(([m, l]) => `<span class="wdq-m"><small>${MES[+m.slice(5) - 1].slice(0, 3)}</small><span class="wd-dots">${l.join('')}</span></span>`).join('')}</span></div>`; }
     return `<div class="wd-row" style="--c:${c}"><span class="wd-l">${e} ${n}</span><span class="wd-dots">${dots}</span><span class="wd-n">${ok}/${days.filter(d => d <= t0).length}</span></div>`;
   }).join('');
-  if (month) return `<section class="card ${span} wdm"><h2 style="margin-bottom:10px">${days.length > 31 ? 'Metas do trimestre' : 'Metas do mês'}</h2>${body}<p class="muted" style="font-size:11px;margin:8px 0 0">Cada bolinha é um dia · cheia = bateu a meta · o número à direita conta os dias ${days.length > 31 ? 'do trimestre' : 'do mês'} que já passaram</p></section>`;
+  if (month) return `<section class="card ${span} wdm${days.length > 31 ? ' wdmq' : ''}"><h2 style="margin-bottom:10px">${days.length > 31 ? 'Metas do trimestre' : 'Metas do mês'}</h2>${body}<p class="muted" style="font-size:11px;margin:8px 0 0">Cada bolinha é um dia · cheia = bateu a meta · o número à direita conta os dias ${days.length > 31 ? 'do trimestre' : 'do mês'} que já passaram</p></section>`;
   return `<section class="card s4"><h2 style="margin-bottom:10px">Metas da semana</h2><div class="wd-row wd-head"><span class="wd-l"></span><span class="wd-dots">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((x, i) => `<b class="${days[i] === t0 ? 'today' : ''}">${x}</b>`).join('')}</span><span class="wd-n"></span></div>${body}<p class="muted" style="font-size:11px;margin:8px 0 0">Sono ${hm(sleepGoal)} · passos ${fmt(STEPS_GOAL)} · água da meta do Gota · déficit pelo Pulso</p></section>`;
 }
 function podioCard(a, b, span = 's7') {
@@ -1579,7 +1579,7 @@ function viewMes() {
 function viewLongo(v) {
   const [a, b] = rangeOf(v, ref);
   let extra = '';
-  if (v === 'trimestre') extra = safe(rodaCard, a, b, 's8') + safe(ringSemana, a, b, true, 's4') + safe(midiaNumCard, a, b) + safe(cultivoCard, a, b);
+  if (v === 'trimestre') extra = safe(rodaCard, a, b, 's6') + safe(ringSemana, a, b, true, 's6') + safe(midiaNumCard, a, b) + safe(cultivoCard, a, b);
   if (v === 'ano') extra = safe(maratonaCard, a, b) + safe(postalCard, a, b) + safe(acervoAno);
   return `<div class="grid">${safe(heroLongo, v, a, b)}${safe(piaoCard, piaoKey(v, ref), 's4')}
   ${safe(todoistCard, v, a, b, 's12')}${extra}</div>`;
