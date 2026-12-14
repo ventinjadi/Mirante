@@ -1989,10 +1989,13 @@ function tdProject(v, r) {
   if (v === 'trimestre') return under.find(p => new RegExp('^' + qN + '\\s*[ºo°]?\\s*trimestre').test(tdNorm(p.name)));
   return under.find(p => tdNorm(p.name) === tdNorm(MES[m - 1]));
 }
+// Tarefas "só daquele dia": feriados e avisos (com * no início), eventos esportivos do Pódio e etiqueta @evento.
+// Não são concluíveis; depois que a data passa, não aparecem como atrasadas.
+const tdOneDay = t => /^\*\s/.test(t.content || '') || /onde assistir:/i.test(t.description || '') || (t.labels || []).some(l => tdNorm(l) === 'evento');
 const TD_PRI = { 4: '#d1453b', 3: '#eb8909', 2: '#246fe0', 1: '#b9a9a5' };
 function tdRow(t, d, showDue) {
   const P = TD.data?.projects || [], proj = P.find(p => p.id === t.project)?.name || '';
-  const due = t.due?.date, late = due && due < today(), time = t.due?.datetime ? timeOf(t.due.datetime) : '';
+  const due = t.due?.date, late = due && due < today() && !tdOneDay(t), time = t.due?.datetime ? timeOf(t.due.datetime) : '';
   const dueTxt = !due ? '' : due === today() ? 'hoje' + (time ? ' ' + time : '') : due === addDays(today(), 1) ? 'amanhã' : brDay(due);
   const info = /^\*\s/.test(t.content), text = info ? t.content.replace(/^\*\s+/, '') : t.content;
   if (t.done) return `<label class="task done${t.parent ? ' sub' : ''}"><input type="checkbox" checked ${t.due?.recurring ? 'disabled title="Tarefa recorrente concluída"' : `data-act="td-reopen" data-id="${esc(t.id)}" title="Reabrir no Todoist"`} style="accent-color:#8a7a76"><span class="t"><b>${esc(text)}</b><small>${esc(proj)}${t.due?.recurring ? ' · 🔁' : ''} · concluída</small></span></label>`;
@@ -2008,7 +2011,7 @@ function todoistCard(v, a, b, span = 's4') {
   const T = [...(TD.data.tasks || []), ...(TD.data.done || [])].filter(t => v === 'dia' || v === 'semana' || (t.priority || 1) >= (v === 'semestre' || v === 'ano' ? 4 : 3)), ord = (x, y) => (x.due?.date || '9999').localeCompare(y.due?.date || '9999') || (!!x.done - !!y.done) || (y.priority - x.priority) || x.order - y.order;
   let h = '';
   if (v === 'dia') {
-    const list = T.filter(t => t.due?.date === a).sort(ord), late = T.filter(t => !t.done && t.due?.date && t.due.date < a && a === today()).sort(ord);
+    const list = T.filter(t => t.due?.date === a).sort(ord), late = T.filter(t => !t.done && t.due?.date && t.due.date < a && a === today() && !tdOneDay(t)).sort(ord);
     h = (list.length ? `<div class="tasks">${list.map(t => tdRow(t, a, false)).join('')}</div>` : empty('Nenhuma tarefa do planejamento para este dia.')) + (late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.map(t => tdRow(t, a, true)).join('')}</div>` : '');
   } else if (v === 'semana') {
     const days = Array.from({ length: 7 }, (_, i) => addDays(a, i));
@@ -2032,7 +2035,7 @@ function todoistCard(v, a, b, span = 's4') {
   } else if (['trimestre', 'semestre', 'ano'].includes(v)) {
     const p = tdProject(v, refIn(a, b)), t0 = today(), P = TD.data.projects || [];
     const months = []; for (let m = a.slice(0, 7); m <= b.slice(0, 7); m = addMonths(m + '-01', 1).slice(0, 7)) months.push(m);
-    const badge = t => { const dd = t.due?.date; return dd ? `<span class="tdbadge${dd < t0 ? ' late' : dd === t0 ? ' now' : ''}"><b>${+dd.slice(8)}</b><small>${SEM[pd(dd).getDay()]}</small></span>` : '<span class="tdbadge none"><small>s/ data</small></span>'; };
+    const badge = t => { const dd = t.due?.date; return dd ? `<span class="tdbadge${dd < t0 && !tdOneDay(t) ? ' late' : dd === t0 ? ' now' : ''}"><b>${+dd.slice(8)}</b><small>${SEM[pd(dd).getDay()]}</small></span>` : '<span class="tdbadge none"><small>s/ data</small></span>'; };
     const item = (t, showProj) => { const info = /^\*\s/.test(t.content), txt = info ? t.content.replace(/^\*\s+/, '') : t.content, proj = P.find(x => x.id === t.project)?.name || ''; return `<div class="tditem${info ? ' info' : ''}${t.done ? ' done' : ''}">${badge(t)}${info ? '' : t.done ? `<input type="checkbox" checked ${t.due?.recurring ? 'disabled' : `data-act="td-reopen" data-id="${esc(t.id)}"`} style="accent-color:#8a7a76">` : `<input type="checkbox" data-act="td-close" data-id="${esc(t.id)}" style="accent-color:${TD_PRI[t.priority] || TD_PRI[1]}">`}<span class="t"><b>${esc(txt)}</b>${showProj && proj ? `<small>${esc(proj)}</small>` : ''}</span></div>`; };
     const own = p ? T.filter(t => t.project === p.id && !t.due).sort(ord) : [];
     const cards = months.map(m => {
