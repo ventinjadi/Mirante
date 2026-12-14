@@ -131,7 +131,8 @@ const LOAD = {
   ciclos: () => all('ciclos_diario', 'dia,registro'),
   emo: () => all('emotion_entries', 'date,period,family,group_name,specific,energy,stress', q => q.gte('date', addDays(today(), -60))),
   well: () => all('daily_wellbeing', 'date,details', q => q.gte('date', addDays(today(), -60))),
-  discos: () => all('discos_albums', 'id,title,artist,release_year,cover_url,itunes_cover_url,listening_url,spotify_url,youtube_url,status', q => q.eq('status', 'quero_ouvir')),
+  discos: () => all('discos_albums', 'id,title,artist,release_year,cover_url,itunes_cover_url,listening_url,spotify_url,youtube_url,status'),
+  vitPlans: () => all('discos_week_plans', 'week,album_id,suggested'),
   temporadas: async () => { const r = await fetch(GH + 'Podio/temporadas.json', { cache: 'no-cache' }); if (!r.ok) throw Error('Pódio indisponível'); return r.json(); },
   curadoria: async () => { const r = await fetch(GH + 'Podio/curadoria.json', { cache: 'no-cache' }); if (!r.ok) throw Error('Pódio indisponível'); return r.json(); }
 };
@@ -975,24 +976,41 @@ function podioCard(a, b, span = 's7') {
   const body = ev.length ? `<div class="list">${ev.map(e => `<div class="li"><span class="dot" style="background:${e.td ? '#d63b3b' : '#d77a4a'}"></span><span class="t"><b>${e.opening ? 'Abertura: ' : ''}${esc(e.title)}</b><small>${esc([e.comp || e.sport, e.result || e.watch].filter(Boolean).join(' · '))}${e.td ? ' · no Todoist' : ''}</small></span><span class="r">${esc(brDay(e.date))}${e.time ? '<br>' + esc(e.time) : ''}</span></div>`).join('')}</div>` : empty('Nada marcado para ver nesta semana. No Pódio, marque "quero ver" ou adicione ao Todoist.');
   return card('podio', body, { span, title: 'Pódio · o que vou ver' });
 }
-let vitBusy = false;
+let vitBusy = false, vitPersist = {};
+// Mesmo algoritmo do Vitrola (index.html, vitSuggest): manter os dois iguais.
+function vitSuggest(all,plans,w,thisWk,curYear,shift,exclude){let used=new Set(plans.filter(p=>p.week!==w&&(!p.suggested||p.week>=thisWk)).map(p=>p.album_id)),base=all.filter(a=>a.status!=='concluido'&&!(Number(a.release_year)>curYear)&&!used.has(a.id)&&a.id!==exclude),playable=base.filter(a=>a.spotify_url||a.youtube_url||a.listening_url),pool=(playable.length?playable:base).slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);if(!pool.length)return null;let listening=pool.filter(a=>a.status==='ouvindo');if(listening.length&&!shift&&!exclude&&w===thisWk)return listening[0];let h=2166136261,k='vitrola'+w;for(let i=0;i<k.length;i++){h^=k.charCodeAt(i);h=Math.imul(h,16777619)}return pool[((h>>>0)+(shift||0))%pool.length]}
+function vitWeekPick(a) {
+  const all = D.discos || [], plans = D.vitPlans || [], row = plans.find(p => p.week === a), ra = row && all.find(d => d.id === row.album_id);
+  const x = ra || vitSuggest(all, plans, a, monday(today()), new Date().getFullYear(), 0);
+  return { x, programmed: !!(ra && !row.suggested), row };
+}
+async function vitPersistSugg(a, id) {
+  if (vitPersist[a] || !user) return; vitPersist[a] = 1;
+  try {
+    const r = await sb.from('discos_week_plans').upsert({ user_id: user.id, week: a, album_id: id, suggested: true }, { onConflict: 'user_id,week', ignoreDuplicates: true });
+    if (r.error) return;
+    const g = await sb.from('discos_week_plans').select('week,album_id,suggested').eq('user_id', user.id).eq('week', a);
+    if (!g.error && g.data?.[0]) { D.vitPlans = [...(D.vitPlans || []).filter(p => p.week !== a), g.data[0]]; writeCache(); if (g.data[0].album_id !== id) render(); }
+  } finally { delete vitPersist[a]; }
+}
 function vitrolaCard(a) {
-  if (!D.discos) return card('vitrola', errOf('discos') || empty('Carregando…'));
-  const list = D.discos; if (!list.length) return card('vitrola', empty('Nenhum disco na lista “quero ouvir”.'));
-  const pick = D.mirante?.vitWeek?.[a], x = list.find(d => d.id === pick) || list[seeded('vitrola' + a, list.length)], cover = safeUrl(x.itunes_cover_url) || safeUrl(x.cover_url), link = safeUrl(x.listening_url) || safeUrl(x.spotify_url) || safeUrl(x.youtube_url) || APPS.vitrola.url;
-  if (x && pick !== x.id && a <= today()) pickRemember('vitWeek', a, x.id);
-  return card('vitrola', `<div class="vit"><a class="vit-cov" href="${esc(link)}" target="_blank" rel="noopener">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : '<span>💿</span>'}<i>▶</i></a><div class="vit-info"><small>Disco da semana</small><b>${esc(x.title)}</b><span>${esc(x.artist || '')}${x.release_year ? ' · ' + esc(x.release_year) : ''}</span></div><div class="vit-act"><a class="btn vit-play" href="${esc(link)}" target="_blank" rel="noopener">▶ Ouvir</a>${list.length > 1 ? `<button class="btn vit-swap" data-act="vit-swap" data-week="${a}" data-cur="${esc(x.id)}"${vitBusy ? ' disabled' : ''} title="Sortear outro entre ${list.length} discos">↻ Trocar</button>` : ''}</div><small class="vit-note">Sorteado entre ${list.length} discos que você quer ouvir</small></div>`);
+  if (!D.discos || !D.vitPlans) return card('vitrola', errOf('discos') || errOf('vitPlans') || empty('Carregando…'));
+  const { x, programmed, row } = vitWeekPick(a);
+  if (!x) return card('vitrola', empty('Nenhum disco na fila do Vitrola.'));
+  if (!row && a <= today()) vitPersistSugg(a, x.id);
+  const cover = safeUrl(x.itunes_cover_url) || safeUrl(x.cover_url), link = safeUrl(x.listening_url) || safeUrl(x.spotify_url) || safeUrl(x.youtube_url) || APPS.vitrola.url;
+  const canSwap = !programmed && vitSuggest(D.discos, D.vitPlans, a, monday(today()), new Date().getFullYear(), 1, x.id);
+  return card('vitrola', `<div class="vit"><a class="vit-cov" href="${esc(link)}" target="_blank" rel="noopener">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : '<span>💿</span>'}<i>▶</i></a><div class="vit-info"><small>Disco da semana</small><b>${esc(x.title)}</b><span>${esc(x.artist || '')}${x.release_year ? ' · ' + esc(x.release_year) : ''}</span></div><div class="vit-act"><a class="btn vit-play" href="${esc(link)}" target="_blank" rel="noopener">▶ Ouvir</a>${canSwap ? `<button class="btn vit-swap" data-act="vit-swap" data-week="${a}" data-cur="${esc(x.id)}"${vitBusy ? ' disabled' : ''} title="Trocar a sugestão">↻ Trocar</button>` : ''}</div><small class="vit-note">${programmed ? 'Escolhido por você no Vitrola' : 'Sugestão do Vitrola para esta semana'}</small></div>`);
 }
 async function vitSwap(week, cur) {
-  const list = (D.discos || []).filter(d => d.id !== cur); if (!list.length || vitBusy) return;
-  const pick = list[Math.floor(Math.random() * list.length)], prev = D.mirante;
-  const weeks = Object.fromEntries(Object.entries({ ...(D.mirante?.vitWeek || {}), [week]: pick.id }).filter(([k]) => k >= addDays(today(), -120)));
-  const data = { ...(D.mirante || {}), vitWeek: weeks };
-  vitBusy = true; D.mirante = data; render();
-  const { error } = await sb.from('mirante_state').upsert({ user_id: user.id, data, updated_at: new Date().toISOString() });
+  if (vitBusy) return;
+  const n = (vitSwap.n = (vitSwap.n || 0) + 1), pick = vitSuggest(D.discos || [], D.vitPlans || [], week, monday(today()), new Date().getFullYear(), n, cur);
+  if (!pick) return;
+  vitBusy = true; render();
+  const { data, error } = await sb.from('discos_week_plans').upsert({ user_id: user.id, week, album_id: pick.id, suggested: true, updated_at: new Date().toISOString() }, { onConflict: 'user_id,week' }).select('week,album_id,suggested').single();
   vitBusy = false;
-  if (error) { D.mirante = prev; flash({ ok: false, m: 'Não consegui trocar o disco: ' + error.message }); return; }
-  writeCache(); render();
+  if (error) { flash({ ok: false, m: 'Não consegui trocar o disco: ' + error.message }); render(); return; }
+  D.vitPlans = [...(D.vitPlans || []).filter(p => p.week !== week), data]; writeCache(); render();
 }
 let etqBusy = false, ETQ_DONE = [];
 function etiquetaCard(a, b) {
@@ -1477,9 +1495,9 @@ function vitrolaMonthCard(a, b, span = 's4') {
   const done = V.al.filter(x => x.status === 'concluido' && x.completed_at >= a && x.completed_at <= b), now = V.al.filter(x => x.status === 'ouvindo');
   const rated = new Set(V.tr.map(t => t.album_id)), ratedN = rated.size, nTracks = V.tr.length;
   const avgOf = id => { const r = V.tr.filter(t => t.album_id === id).map(t => +t.rating); return r.length ? sum(r) / r.length : null; };
-  const sugg = Object.entries(D.mirante?.vitWeek || {}).filter(([w]) => addDays(w, 6) >= a && w <= b).map(([, id]) => (D.discos || []).find(x => x.id === id)).filter(Boolean).map(x => ({ ...x, sugg: true }));
+  const sugg = (D.vitPlans || []).filter(p => addDays(p.week, 6) >= a && p.week <= b).map(p => (D.discos || []).find(x => x.id === p.album_id)).filter(Boolean).map(x => ({ ...x, sugg: true }));
   const albums = [...done, ...V.al.filter(x => rated.has(x.id) && !done.includes(x)), ...now.filter(x => !done.includes(x) && !rated.has(x.id)), ...sugg.filter(x => !V.al.some(y => y.id === x.id))];
-  const tile = x => { const cov = safeUrl(x.itunes_cover_url) || safeUrl(x.cover_url), av = avgOf(x.id); return `<a class="pfilm sq" href="${esc(APPS.vitrola.url)}" target="_blank" rel="noopener" title="${esc(x.title)} · ${esc(x.artist || '')}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : '<span class="nocov">💿</span>'}<b>${esc(x.title)}</b><small>${esc(x.artist || '')}${av != null ? ' · ★ ' + av.toFixed(1) : ''}</small><small>${x.status === 'concluido' || rated.has(x.id) ? '✓ ouvido' : x.status === 'ouvindo' ? 'ouvindo' : x.sugg ? 'sugestão da semana' : ''}</small></a>`; };
+  const tile = x => { const cov = safeUrl(x.itunes_cover_url) || safeUrl(x.cover_url), av = avgOf(x.id); return `<a class="pfilm sq" href="${esc(APPS.vitrola.url)}" target="_blank" rel="noopener" title="${esc(x.title)} · ${esc(x.artist || '')}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : '<span class="nocov">💿</span>'}<b>${esc(x.title)}</b><small>${esc(x.artist || '')}${av != null ? ' · ★ ' + av.toFixed(1) : ''}</small><small>${x.status === 'concluido' || rated.has(x.id) ? '✓ ouvido' : x.status === 'ouvindo' ? 'ouvindo' : x.sugg ? 'disco da semana' : ''}</small></a>`; };
   const heard = new Set([...done.map(x => x.id), ...rated]);
   const kv = `<div class="kv kv3" style="margin-top:0"><div><small>Ouvidos</small><b>${heard.size}</b></div><div><small>Com nota</small><b>${ratedN}</b></div><div><small>Playlists</small><b>${V.pl.length}</b></div></div>`;
   const sub = `<p class="muted" style="font-size:12px;margin:6px 0 8px">${nTracks ? nTracks + ' faixa(s) avaliada(s)' : 'Nenhuma faixa avaliada'}${now.length ? ' · ouvindo agora: ' + esc(now.slice(0, 2).map(x => x.title).join(', ')) : ''}</p>`;
