@@ -1463,20 +1463,22 @@ function estanteMonthCard(a, b, span = 's4') {
   const lendo = Object.values(S.books).filter(bk => bk.status === 'Lendo').map(bk => bk._id);
   const canon = id => S.books[id]?._id || id;
   const ids = [...new Set([...logs.map(l => canon(l.bookId)), ...S.plans.filter(p => p.date >= a && p.date <= b).map(p => canon(p.bookId)), ...lendo])];
-  const tile = id => { const bk = S.books[id]; if (!bk) return ''; const mp = sum(logs.filter(l => canon(l.bookId) === id).map(l => +l.pages || 0)), pp = sum(S.plans.filter(p => p.date >= a && p.date <= b && canon(p.bookId) === id).map(p => +p.pages || 0)), tp = S.total(id), cov = safeUrl(bk.cover), fin = bk.pages && tp >= bk.pages; return `<a class="pfilm${fin ? ' fin' : ''}" href="${esc(APPS.estante.url)}" target="_blank" rel="noopener" title="${esc(bk.title)}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📖</span>`}<b>${esc(bk.title)}</b><small>${pp ? `lidas: ${mp}/${pp} pág.` : mp ? mp + ' pág. no mês' : bk.status === 'Lendo' ? 'lendo' : ''}${fin ? ' · ✓ terminado' : ''}</small>${bk.pages ? `<span class="pf-bar"><i style="width:${pct(tp, bk.pages)}%;background:#c9921a"></i></span><small>${Math.round(pct(tp, bk.pages))}% do livro</small>` : ''}</a>`; };
-  return card('estante', `<div class="mhead"><b>${pages}/${plan}</b> páginas lidas/planejadas · ${days} dia(s) lendo${plan ? bar(pct(pages, plan), '#c9921a') : ''}</div>${ids.length ? `<div class="pfilms pfm">${ids.map(tile).join('')}</div>` : empty('Nenhuma leitura registrada neste mês.')}`, { span, title: T });
+  const tile = id => { const bk = S.books[id]; if (!bk) return ''; const mp = sum(logs.filter(l => canon(l.bookId) === id).map(l => +l.pages || 0)), tp = S.total(id), cov = safeUrl(bk.cover), fin = bk.pages && tp >= bk.pages; return `<a class="pfilm${fin ? ' fin' : ''}" href="${esc(APPS.estante.url)}" target="_blank" rel="noopener" title="${esc(bk.title)}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📖</span>`}<b>${esc(bk.title)}</b><small>${mp ? mp + ' pág. no mês' : bk.status === 'Lendo' ? 'lendo' : 'planejado'}${fin ? ' · ✓ terminado' : ''}</small>${bk.pages ? `<span class="pf-bar"><i style="width:${pct(tp, bk.pages)}%;background:#c9921a"></i></span><small>${Math.round(pct(tp, bk.pages))}% do livro</small>` : ''}</a>`; };
+  return card('estante', `<div class="mhead"><b>${pages}</b> páginas no mês · <b>${plan}</b> planejadas · ${days} dia(s) lendo${plan ? bar(pct(pages, plan), '#c9921a') : ''}</div>${ids.length ? `<div class="pfilms pfm">${ids.map(tile).join('')}</div>` : empty('Nenhuma leitura registrada neste mês.')}`, { span, title: T });
 }
+// texto escolhido no Ensaio para o período: por semana que toca o período ou, nos antigos, por dia
+const ensPlanned = (x, a, b) => Array.isArray(x.planWeeks) ? x.planWeeks.some(w => w <= b && addDays(w, 6) >= a) : /^\d{4}-\d{2}-\d{2}$/.test(x.planned || '') && x.planned >= a && x.planned <= b;
 function ensaioMonthCard(a, b, span = 's8') {
   const T = 'Ensaio · mês'; if (!D.ensaio) return card('ensaio', errOf('ensaio') || empty('Carregando…'), { span, title: T });
   const it = rowsP(D.ensaio).filter(x => x.title && x._id !== 'settings');
-  const inM = x => (Array.isArray(x.planWeeks) && x.planWeeks.some(w => w >= addDays(a, -6) && w <= b && addDays(w, 6) >= a)) || (/^\d{4}-\d{2}-\d{2}$/.test(x.planned || '') && x.planned >= a && x.planned <= b);
+  const inM = x => ensPlanned(x, a, b);
   const isRead = x => x.status === 'done' && String(x.completed || '').slice(0, 10) >= a && String(x.completed || '').slice(0, 10) <= b;
   const list = it.filter(x => inM(x) || isRead(x)).sort((x, y) => (x.status === 'done') - (y.status === 'done') || String(y.completed || '').localeCompare(String(x.completed || '')));
-  const nRead = it.filter(isRead).length, mins = list.filter(isRead).reduce((n, x) => n + (Number(x.minutes) || 0), 0);
+  const nRead = it.filter(isRead).length, nPlan = it.filter(inM).length, mins = list.filter(isRead).reduce((n, x) => n + (Number(x.minutes) || 0), 0);
   const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   const tile = x => { const done = x.status === 'done', ic = ['Palestra', 'Entrevista', 'Debate'].includes(x.type) ? '🎤' : x.type === 'Livro' ? '📖' : '📰', site = x.source || host(x.url);
     return `<a class="ens${done ? ' done' : ''}" href="${esc(safeUrl(x.url) || APPS.ensaio.url)}" target="_blank" rel="noopener"><span class="ens-top"><em>${ic} ${esc(x.type || 'Texto')}</em>${x.minutes ? `<i>⏱ ${esc(x.minutes)} min</i>` : ''}</span><b class="ens-t">${esc(x.title)}</b>${x.author ? `<span class="ens-a">por ${esc(x.author)}</span>` : ''}<span class="ens-f">${site ? `<span class="ens-s">↗ ${esc(site)}</span>` : '<span></span>'}<span class="ens-st">${done ? '✓ lido' + (x.completed ? ' ' + esc(br(String(x.completed).slice(0, 10))) : '') : 'a ler'}</span></span></a>`; };
-  return card('ensaio', `<div class="mhead"><b>${nRead} de ${list.length}</b> textos lidos no mês${mins ? ' · ' + mins + ' min de leitura' : ''}${bar(pct(nRead, list.length), '#34483e')}</div>${list.length ? `<div class="enss">${list.map(tile).join('')}</div>` : empty('Nenhum texto escolhido ou lido neste mês.')}`, { span, title: T });
+  return card('ensaio', `<div class="mhead"><b>${nRead}/${nPlan}</b> textos lidos/planejados${mins ? ' · ' + mins + ' min de leitura' : ''}${nPlan ? bar(pct(nRead, nPlan), '#34483e') : ''}</div>${list.length ? `<div class="enss">${list.map(tile).join('')}</div>` : empty('Nenhum texto escolhido ou lido neste mês.')}`, { span, title: T });
 }
 const VITM = {};
 async function vitLoad(a, b) {
@@ -1606,7 +1608,7 @@ function midiaNumCard(a, b, span = 's12') {
   const V = VITM[a + '|' + b]; if (!V) vitLoad(a, b);
   if (V && !V.busy && !V.err) { const rated = new Set(V.tr.map(t => t.album_id)), heard = new Set([...V.al.filter(x => x.status === 'concluido' && inR(x.completed_at)).map(x => x.id), ...rated]); out.push(tile('vitrola', [[heard.size, 'discos ouvidos'], [rated.size, 'com nota'], [V.pl.length, 'playlists']])); }
   else out.push(tile('vitrola', [['…', 'carregando']]));
-  if (D.ensaio) { const it = rowsP(D.ensaio).filter(x => x.title && x._id !== 'settings'), rd = it.filter(x => x.status === 'done' && inR(x.completed)); out.push(tile('ensaio', [[rd.length, 'textos lidos'], [sum(rd.map(x => Number(x.minutes) || 0)), 'min de leitura']])); }
+  if (D.ensaio) { const it = rowsP(D.ensaio).filter(x => x.title && x._id !== 'settings'), rd = it.filter(x => x.status === 'done' && inR(x.completed)); out.push(tile('ensaio', [[rd.length, 'textos lidos'], [it.filter(x => ensPlanned(x, a, b)).length, 'planejados'], [sum(rd.map(x => Number(x.minutes) || 0)), 'min de leitura']])); }
   return `<section class="card ${span}"><div class="hd"><h2>Mídias em números</h2><span class="muted mn-per">${br(a)} – ${br(b)}</span></div><div class="mn-grid">${out.join('')}</div></section>`;
 }
 /* ---------- resumos do trimestre, semestre e ano ---------- */
