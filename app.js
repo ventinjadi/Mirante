@@ -1436,19 +1436,25 @@ function pipocaMonthCard(a, b, span = 's4') {
     return `<div class="agday" style="margin-top:10px">${br(p)}–${br(e)} · ${seen.length} de ${goal(p)}</div>${seen.length || plan.length ? `<div class="pfilms pfm">${[...plan, ...seen].map(tile).join('')}</div>` : '<small class="muted">Nenhum filme nesta quinzena.</small>'}`; }).join('');
   return card('pipoca', `<div class="mhead"><b>${tot} de ${g}</b> filmes no mês${bar(pct(tot, g), '#283644')}</div>${qh}`, { span, title: T });
 }
+// episódios escolhidos no Maratona para as semanas que tocam o período, por série
+function marPlanned(a, b) {
+  const rows = (D.maratona || []).filter(r => !r.del || r.del === false || r.del === 'false'), o = {};
+  const shows = new Set(rows.filter(r => r.k === 'show').map(r => r.id));
+  rows.filter(r => r.k === 'plan' && shows.has(r.sid)).forEach(p => { const w = p.wk || monday(p.dt || '1970-01-05'); if (addDays(w, 6) >= a && w <= b) { o[p.sid] ||= new Set(); (Array.isArray(p.keys) ? p.keys : []).forEach(k => o[p.sid].add(k)); } });
+  return o;
+}
 function maratonaMonthCard(a, b, span = 's4') {
   const T = 'Maratona · mês'; if (!D.maratona) return card('maratona', errOf('maratona') || empty('Carregando…'), { span, title: T });
   const rows = D.maratona.filter(r => !r.del || r.del === false || r.del === 'false'), shows = rows.filter(r => r.k === 'show');
   const name = r => r.t || r.o || String(r.id).replace(/^show:/, '').replace(/(^|\s)\S/g, c => c.toUpperCase());
-  const planK = {}; rows.filter(r => r.k === 'plan' && r.sid).forEach(p => { const w = p.wk || monday(p.dt || '1970-01-05'); if (addDays(w, 6) >= a && w <= b) (planK[p.sid] ||= new Set()), (Array.isArray(p.keys) ? p.keys : []).forEach(k => planK[p.sid].add(k)); });
+  const planK = marPlanned(a, b);
   const per = shows.map(s => ({ s, n: Object.values(s.w || {}).filter(w => w && w.date >= a && w.date <= b).length, pk: [...(planK[s.id] || [])] })).filter(x => x.n || x.pk.length).sort((x, y) => (x.pk.length ? 0 : 1) - (y.pk.length ? 0 : 1) || y.n - x.n);
   const plTot = sum(per.map(x => x.pk.length)), plSeen = sum(per.map(x => x.pk.filter(k => x.s.w?.[k]?.date).length));
   const watching = shows.filter(s => s.st === 'Assistindo' && !per.some(x => x.s.id === s.id));
-  const y = a.slice(0, 4), done = shows.filter(s => s.st === 'Concluída' && String(s.done || '').slice(0, 7) === a.slice(0, 7)), goal = Number(rows.find(r => r.id === 'settings')?.goal) || 0, doneY = shows.filter(s => s.st === 'Concluída' && String(s.done || '').startsWith(y)).length;
   const ids = [...per.map(x => x.s.id), ...watching.map(s => s.id)]; if (ids.length) setTimeout(() => marEpsLoad(ids), 0);
   const tile = (s, n, pk = []) => { const cov = safeUrl(s.cover), sp = MEPS.have[s.id], fin = s.st === 'Concluída', ps = pk.filter(k => s.w?.[k]?.date).length; return `<a class="pfilm${fin ? ' fin' : ''}${pk.length && ps === pk.length ? ' done' : ''}" href="${esc(APPS.maratona.url)}" target="_blank" rel="noopener" title="${esc(name(s))}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : '<span class="nocov">📺</span>'}<b>${esc(name(s))}</b><small>${pk.length ? `planejados: ${ps}/${pk.length}` : n ? n + ' ep. no mês' : 'assistindo'}${fin ? ' · ✓ concluída' : ''}</small>${sp && sp.total ? `<span class="pf-bar"><i style="width:${pct(sp.seen, sp.total)}%"></i></span><small>${sp.seen}/${sp.total} da série</small>` : ''}</a>`; };
   const eps = sum(per.map(x => x.n));
-  return card('maratona', `<div class="mhead">${plTot ? `<b>${plSeen} de ${plTot}</b> planejados vistos · ` : ''}<b>${eps}</b> episódio(s) no mês · ${done.length} série(s) concluída(s)${goal ? ` · ${doneY} de ${goal} no ano${bar(pct(doneY, goal), '#82556c')}` : ''}</div>${per.length || watching.length ? `<div class="pfilms pfm">${per.map(x => tile(x.s, x.n, x.pk)).join('')}${watching.slice(0, 6).map(s => tile(s, 0)).join('')}</div>` : empty('Nenhum episódio assistido neste mês.')}`, { span, title: T });
+  return card('maratona', `<div class="mhead"><b>${eps}</b> episódio(s) no mês · <b>${plTot}</b> planejado(s)${plTot ? ` · ${plSeen} já visto(s)${bar(pct(plSeen, plTot), '#82556c')}` : ''}</div>${per.length || watching.length ? `<div class="pfilms pfm">${per.map(x => tile(x.s, x.n, x.pk)).join('')}${watching.slice(0, 6).map(s => tile(s, 0)).join('')}</div>` : empty('Nenhum episódio assistido neste mês.')}`, { span, title: T });
 }
 function estanteMonthCard(a, b, span = 's4') {
   const T = 'Estante · mês'; if (!D.lume) return card('estante', errOf('lume') || empty('Carregando…'), { span, title: T });
@@ -1458,8 +1464,7 @@ function estanteMonthCard(a, b, span = 's4') {
   const canon = id => S.books[id]?._id || id;
   const ids = [...new Set([...logs.map(l => canon(l.bookId)), ...S.plans.filter(p => p.date >= a && p.date <= b).map(p => canon(p.bookId)), ...lendo])];
   const tile = id => { const bk = S.books[id]; if (!bk) return ''; const mp = sum(logs.filter(l => canon(l.bookId) === id).map(l => +l.pages || 0)), tp = S.total(id), cov = safeUrl(bk.cover), fin = bk.pages && tp >= bk.pages; return `<a class="pfilm${fin ? ' fin' : ''}" href="${esc(APPS.estante.url)}" target="_blank" rel="noopener" title="${esc(bk.title)}">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="nocov">📖</span>`}<b>${esc(bk.title)}</b><small>${mp ? mp + ' pág. no mês' : bk.status === 'Lendo' ? 'lendo' : 'planejado'}${fin ? ' · ✓ terminado' : ''}</small>${bk.pages ? `<span class="pf-bar"><i style="width:${pct(tp, bk.pages)}%;background:#c9921a"></i></span><small>${Math.round(pct(tp, bk.pages))}% do livro</small>` : ''}</a>`; };
-  const fin = ids.filter(id => { const bk = S.books[id]; return bk?.pages && S.total(id) >= bk.pages; }).length;
-  return card('estante', `<div class="mhead"><b>${pages}</b> páginas no mês${plan ? ' de ' + plan + ' planejadas' : ''} · ${days} dia(s) lendo${fin ? ' · ' + fin + ' livro(s) terminado(s)' : ''}${plan ? bar(pct(pages, plan), '#c9921a') : ''}</div>${ids.length ? `<div class="pfilms pfm">${ids.map(tile).join('')}</div>` : empty('Nenhuma leitura registrada neste mês.')}`, { span, title: T });
+  return card('estante', `<div class="mhead"><b>${pages}</b> páginas no mês · <b>${plan}</b> planejadas · ${days} dia(s) lendo${plan ? bar(pct(pages, plan), '#c9921a') : ''}</div>${ids.length ? `<div class="pfilms pfm">${ids.map(tile).join('')}</div>` : empty('Nenhuma leitura registrada neste mês.')}`, { span, title: T });
 }
 function ensaioMonthCard(a, b, span = 's8') {
   const T = 'Ensaio · mês'; if (!D.ensaio) return card('ensaio', errOf('ensaio') || empty('Carregando…'), { span, title: T });
@@ -1595,9 +1600,9 @@ function midiaNumCard(a, b, span = 's12') {
   const tile = (k, nums) => { const [[v, l], ...rest] = nums; return `<a class="mn-t" href="${esc(APPS[k].url)}" target="_blank" rel="noopener"><span class="mn-h"><img src="${esc(APPS[k].icon)}" alt="">${esc(APPS[k].n)}<i>↗</i></span><span class="mn-big"><b>${v}</b><small>${esc(l)}</small></span>${rest.length ? `<span class="mn-rows">${rest.map(([v2, l2]) => `<span><small>${esc(l2)}</small><b>${v2}</b></span>`).join('')}</span>` : ''}</a>`; };
   const out = [];
   if (D.pipoca) { const f = D.pipoca.filter(r => String(r.id).startsWith('film:') && r.payload && !r.payload.deleted); out.push(tile('pipoca', [[f.filter(r => inR(r.payload.watchedDate)).length, 'filmes vistos'], [f.filter(r => !r.payload.watchedDate && (r.payload.planPeriods || []).some(inR)).length, 'planejados']])); }
-  if (D.maratona) { const sh = D.maratona.filter(r => r.k === 'show' && !(r.del === true || r.del === 'true')); out.push(tile('maratona', [[sum(sh.map(s2 => Object.values(s2.w || {}).filter(w => w && inR(w.date)).length)), 'episódios'], [sh.filter(s2 => s2.st === 'Concluída' && inR(s2.done)).length, 'séries concluídas']])); }
+  if (D.maratona) { const sh = D.maratona.filter(r => r.k === 'show' && !(r.del === true || r.del === 'true')); out.push(tile('maratona', [[sum(sh.map(s2 => Object.values(s2.w || {}).filter(w => w && inR(w.date)).length)), 'episódios'], [sum(Object.values(marPlanned(a, b)).map(x => x.size)), 'episódios planejados']])); }
   for (const k of ['prosa', 'diva']) if (D[k]) { const eps = rowsP(D[k]).filter(x => x.kind === 'episode'); out.push(tile(k, [[eps.filter(e => e.status === 'done' && inR(e.watched || e.lastListened)).length, k === 'prosa' ? 'ouvidos' : 'vistos'], [eps.filter(e => e.status === 'pending').length, 'na fila']])); }
-  if (D.lume) { const S = estante(), logs = S.logs.filter(l => inR(l.date)), ids = [...new Set(logs.map(l => S.books[l.bookId]?._id || l.bookId))]; out.push(tile('estante', [[sum(logs.map(l => +l.pages || 0)), 'páginas'], [ids.length, 'livros lidos'], [ids.filter(id => S.books[id]?.pages && S.total(id) >= S.books[id].pages).length, 'terminados']])); }
+  if (D.lume) { const S = estante(), logs = S.logs.filter(l => inR(l.date)); out.push(tile('estante', [[sum(logs.map(l => +l.pages || 0)), 'páginas'], [sum(S.plans.filter(p => inR(p.date)).map(p => +p.pages || 0)), 'páginas planejadas']])); }
   const V = VITM[a + '|' + b]; if (!V) vitLoad(a, b);
   if (V && !V.busy && !V.err) { const rated = new Set(V.tr.map(t => t.album_id)), heard = new Set([...V.al.filter(x => x.status === 'concluido' && inR(x.completed_at)).map(x => x.id), ...rated]); out.push(tile('vitrola', [[heard.size, 'discos ouvidos'], [rated.size, 'com nota'], [V.pl.length, 'playlists']])); }
   else out.push(tile('vitrola', [['…', 'carregando']]));
