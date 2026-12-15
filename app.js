@@ -828,6 +828,12 @@ function fichTasksCard(d, span = 's6') {
   const lateH = late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.slice(0, 4).map(row).join('')}</div>` : '';
   return card('fichario', head + body + lateH + (tasks.some(t => !t.est) ? `<p class="muted" style="font-size:12px;margin:8px 0 0">O tempo previsto de cada tarefa se define no Fichário, ao editar a tarefa.</p>` : ''), { span, title: 'Fichário · tarefas do dia' });
 }
+// Cores do look lidas no Camarim, por cima da foto. Só vale para a foto que foi lida.
+function lookCores(l, foto, nomes) {
+  const hx = c => /^#[0-9a-f]{6}$/i.test(c?.hex || '') ? c.hex : '', cs = (Array.isArray(l.cores) ? l.cores : []).filter(hx).slice(0, 4);
+  if (!cs.length || !foto || (l.coresFoto && driveId(l.coresFoto) !== foto)) return '';
+  return `<span class="lkc${nomes ? ' nm' : ''}" role="img" aria-label="Cores do look: ${esc(cs.map(c => c.nome).join(', '))}">${nomes ? `<span class="lkn">${cs.map(c => `<span>${esc(c.nome)}<small>${esc(hx(c).toUpperCase())}</small></span>`).join('')}</span>` : ''}<span class="lkb">${cs.map(c => `<span style="background:${hx(c)};--t:${(15 + Math.min(.7, Number(c.pct) || 0) * 25).toFixed(1)}cqw"></span>`).join('')}</span></span>`;
+}
 function camarimWeekCard(a, span = 's6', end = null) {
   const T = end ? 'Camarim · looks do mês' : 'Camarim · looks da semana'; if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'), { span, title: T });
   const b = end || addDays(a, 6), byId = Object.fromEntries(D.camarim.map(r => [r.id, r.data || {}]));
@@ -835,7 +841,7 @@ function camarimWeekCard(a, span = 's6', end = null) {
   if (!looks.length) return card('camarim', empty(end ? 'Nenhum look registrado neste mês.' : 'Nenhum look registrado nesta semana.'), { span, title: T });
   const photoOf = l => { const own = (l.photos || []).map(driveId).filter(Boolean); if (own.length) return own[Number(l.cover) || 0] || own[0]; return (l.pieces || []).map(p => driveId((byId[p]?.photos || [])[0])).filter(Boolean)[0] || ''; };
   setTimeout(hydratePhotos, 0);
-  return card('camarim', `<div class="mhead"><b>${looks.length}</b> look(s) ${end ? 'no mês' : 'na semana'}</div><div class="pw-grid${end ? ' cmp' : ''}">${looks.map(l => { const ph = photoOf(l); return `<a class="pw-post" href="${esc(APPS.camarim.url)}" target="_blank" rel="noopener"><span class="pw-ph">${ph ? `<img data-drive="${esc(ph)}" alt="">` : '<span style="font-size:28px">👗</span>'}</span><b>${esc(l.name || 'Look')}</b><small>${esc(brDay(l.date))}${l.rating ? ' · ' + esc(l.rating) + '/10' : ''}</small>${l.occasion || l.category ? `<small>${esc([l.occasion, l.category].filter(Boolean).join(' · '))}</small>` : ''}</a>`; }).join('')}</div>`, { span, title: T });
+  return card('camarim', `<div class="mhead"><b>${looks.length}</b> look(s) ${end ? 'no mês' : 'na semana'}</div><div class="pw-grid${end ? ' cmp' : ''}">${looks.map(l => { const ph = photoOf(l); return `<a class="pw-post" href="${esc(APPS.camarim.url)}" target="_blank" rel="noopener"><span class="pw-ph">${ph ? `<img data-drive="${esc(ph)}" alt="">${lookCores(l, ph)}` : '<span style="font-size:28px">👗</span>'}</span><b>${esc(l.name || 'Look')}</b><small>${esc(brDay(l.date))}${l.rating ? ' · ' + esc(l.rating) + '/10' : ''}</small>${l.occasion || l.category ? `<small>${esc([l.occasion, l.category].filter(Boolean).join(' · '))}</small>` : ''}</a>`; }).join('')}</div>`, { span, title: T });
 }
 function camarimCard(d, span = 's4') {
   if (!D.camarim) return card('camarim', errOf('camarim') || empty('Carregando…'), { span });
@@ -843,7 +849,7 @@ function camarimCard(d, span = 's4') {
   const looks = D.camarim.filter(r => r.kind === 'looks' && r.data?.date === d && !r.data?.deleted).map(r => r.data);
   if (!looks.length) { const next = D.camarim.filter(r => r.kind === 'looks' && r.data?.date > d).sort((a, b) => a.data.date.localeCompare(b.data.date))[0]; return card('camarim', empty('Nenhum look marcado para hoje.') + (next ? `<p class="muted" style="font-size:13px">Próximo look: ${esc(next.data.name)} em ${br(next.data.date)}</p>` : ''), { span, title: 'Look do dia' }); }
   const photosOf = l => { const own = (l.photos || []).map(driveId).filter(Boolean); if (own.length) { const c = Number(l.cover) || 0; return [own[c] || own[0]]; } return (l.pieces || []).map(p => driveId((byId[p]?.photos || [])[0])).filter(Boolean).slice(0, 4); };
-  const frame = (l, big) => { const ph = photosOf(l); return `<div class="look${big ? ' big' : ''}"><div class="lookph${ph.length > 1 ? ' collage' : ''}${ph.length ? '' : ' nophoto'}">${ph.map(id => `<img data-drive="${esc(id)}" alt="">`).join('')}<span class="lookempty">👗</span></div><div class="lookinfo"><b>${esc(l.name || 'Look')}</b><small>${esc([l.occasion, l.category, l.rating ? l.rating + '/10' : ''].filter(Boolean).join(' · '))}</small>${big && (l.pieces || []).length ? `<div style="margin-top:4px">${l.pieces.map(p => `<span class="tag">${esc(byId[p]?.name || 'peça')}</span>`).join('')}</div>` : ''}</div></div>`; };
+  const frame = (l, big) => { const ph = photosOf(l); return `<div class="look${big ? ' big' : ''}"><div class="lookph${ph.length > 1 ? ' collage' : ''}${ph.length ? '' : ' nophoto'}">${ph.map(id => `<img data-drive="${esc(id)}" alt="">`).join('')}<span class="lookempty">👗</span>${ph.length === 1 ? lookCores(l, ph[0], big) : ''}</div><div class="lookinfo"><b>${esc(l.name || 'Look')}</b><small>${esc([l.occasion, l.category, l.rating ? l.rating + '/10' : ''].filter(Boolean).join(' · '))}</small>${big && (l.pieces || []).length ? `<div style="margin-top:4px">${l.pieces.map(p => `<span class="tag">${esc(byId[p]?.name || 'peça')}</span>`).join('')}</div>` : ''}</div></div>`; };
   setTimeout(hydratePhotos, 0);
   return card('camarim', looks.length === 1 ? frame(looks[0], true) : `<div class="looks">${looks.map(l => frame(l, false)).join('')}</div>`, { span, title: looks.length > 1 ? 'Looks do dia · ' + looks.length : 'Look do dia' });
 }

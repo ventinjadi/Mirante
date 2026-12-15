@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="154">
+<meta name="mirante-version" content="155">
 <meta name="theme-color" content="#fff8f0">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -116,7 +116,7 @@ header.top .hello p{margin:4px 0 0;color:var(--muted)}
 .tile.has-act{position:relative}.tile .cover-link{position:absolute;inset:0;border-radius:16px}.tile .add{position:relative;z-index:1;margin-top:8px;align-self:flex-start;background:#fff;border:0;border-radius:99px;padding:6px 12px;font-weight:650;font-size:13px;color:var(--blueI)}.tile .add:disabled{opacity:.5}
 .numcard{display:flex;flex-direction:column}.numcard .tiles{flex:1;grid-auto-rows:1fr}
 .acv{display:flex;gap:12px;align-items:stretch}.acv-big{border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;min-width:110px}.acv-big b{font-size:30px;line-height:1}.acv-big span{font-size:12.5px;margin-top:4px}.acv-big.warn{background:var(--rose);color:var(--roseI)}.acv-big.ok{background:var(--mint);color:#94680c}
-.looks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.look .lookph{position:relative;border-radius:14px;overflow:hidden;background:var(--sage3);aspect-ratio:3/4;display:grid}.look.big .lookph{aspect-ratio:auto;height:260px}.lookph img{width:100%;height:100%;object-fit:cover;display:block;grid-area:1/1}.lookph.collage{grid-template-columns:1fr 1fr;gap:2px}.lookph.collage img{grid-area:auto}.lookempty{display:none;grid-area:1/1;place-self:center;font-size:40px}.lookph.nophoto .lookempty{display:block}.lookph.nophoto img{display:none}.lookinfo{padding:8px 2px 0}.lookinfo b{display:block;font-size:14px}.lookinfo small{color:var(--muted);font-size:12px}
+.looks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.look .lookph{position:relative;border-radius:14px;overflow:hidden;background:var(--sage3);aspect-ratio:3/4;display:grid}.look.big .lookph{aspect-ratio:4/5;max-height:430px;width:100%}.lkc{position:absolute;inset:0;container-type:inline-size;pointer-events:none;color:#fff}.lkc.nm{background:linear-gradient(90deg,#0000 45%,#0008)}.lookph.nophoto .lkc{display:none}.lkb{position:absolute;right:4cqw;bottom:4cqw;display:flex;align-items:center}.lkb span{width:var(--t);height:var(--t);border-radius:50%;border:max(1.5px,.4cqw) solid #fff;opacity:.95;flex:none}.lkb span+span{margin-left:-5cqw}.lkn{position:absolute;right:5cqw;bottom:42cqw;display:grid;gap:1.8cqw;text-align:right;text-transform:uppercase;font-size:clamp(10px,3.2cqw,15px);font-weight:500;line-height:1.3;text-shadow:0 1px 4px #0008}.lkn small{display:block;font-size:.88em;font-weight:400;color:#ffffffc4}.lookph img{width:100%;height:100%;object-fit:cover;display:block;grid-area:1/1}.lookph.collage{grid-template-columns:1fr 1fr;gap:2px}.lookph.collage img{grid-area:auto}.lookempty{display:none;grid-area:1/1;place-self:center;font-size:40px}.lookph.nophoto .lookempty{display:block}.lookph.nophoto img{display:none}.lookinfo{padding:8px 2px 0}.lookinfo b{display:block;font-size:14px}.lookinfo small{color:var(--muted);font-size:12px}
 .inbox .subj{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.inbox .t{min-width:0}
 .agscroll{max-height:300px;overflow-y:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:#f0b9ab transparent;position:relative}.agscroll::-webkit-scrollbar{width:6px}.agscroll::-webkit-scrollbar-thumb{background:#f0b9ab;border-radius:9px}.agscroll .agday{position:sticky;top:0;background:#fff;padding:4px 0;z-index:1}
 .postph{aspect-ratio:auto!important;display:block!important;background:var(--sage3)}.postph img{height:auto!important;max-height:460px;object-fit:contain!important;margin:0 auto}.clamp3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -322,6 +322,6 @@ dialog#dlg{border:0;border-radius:20px;padding:22px;width:min(440px,calc(100% - 
  <dialog id="dlg"></dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=154"></script>
+<script src="app.js?v=155"></script>
 </body>
 </html>
