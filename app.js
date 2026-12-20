@@ -82,7 +82,7 @@ const APPS = {
   pipoca: app('Pipoca', 'Pipoca', 'icon.svg'), maratona: app('Maratona', 'Maratona', 'icon.svg'), garimpo: app('Garimpo', 'Garimpo', 'icon.svg?v=diamante5'),
   pinterest: { n: 'Frase do dia', url: 'https://br.pinterest.com/ventinjadi/frases/', icon: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#e7ebe1"/><path d="M14 30c0-9 6-15 11-15 6 0 9 4 9 9 0 6-4 10-8 10-2 0-4-1-4-3l-2 9" fill="none" stroke="#b85f73" stroke-width="3.2" stroke-linecap="round"/></svg>') },
   cultivo: app('Cultivo', 'Cultivo', 'icons/icon-192.png'), piao: app('Pião', 'Piao', 'icon.svg'), bolso: app('Bolso', 'Bolso', 'icon.svg'),
-  pixel: app('Pixel', 'Pixel', 'icon.svg'), ritual: app('Ritual', 'Ritual', 'icon.svg'), cuidado: app('Cuidado', 'cuidado', 'icon.svg'), ninho: app('Ninho', 'Ninho', 'icon.svg?v=3')
+  pixel: app('Pixel', 'Pixel', 'icon.svg'), ritual: app('Ritual', 'Ritual', 'icon.svg'), cuidado: app('Cuidado', 'cuidado', 'icon.svg'), ninho: app('Ninho', 'Ninho', 'icon.svg?v=3'), meualbum: app('Meu Álbum', 'meualbum', 'icon.svg')
 };
 
 /* ---------- estado ---------- */
