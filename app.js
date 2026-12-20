@@ -1257,6 +1257,19 @@ function pendWheel(rows, month, sel) {
   h += `<circle cx="180" cy="180" r="79" fill="#111c2b" stroke="#49515d"/><text x="180" y="151" text-anchor="middle" fill="#aeb6c3" font-size="11">DIA DO CICLO</text><text x="180" y="194" text-anchor="middle" fill="#e58aa0" font-size="42" font-family="Georgia">${st ? diffDays(sel, st) + 1 : '—'}</text><text x="180" y="216" text-anchor="middle" fill="#c2c8d1" font-size="11">${esc(ph)}</text>`;
   return `<svg class="pwheel" viewBox="0 0 360 360" role="img" aria-label="Ciclo de ${esc(MES[k - 1])}">${h}</svg><div class="plegend">${[...used].map(x => `<span><i style="background:${PEND_COL[x]}"></i>${esc(x.replace(' registrada', '').replace(' estimada', ''))}</span>`).join('')}<span>♥ relação</span></div>`;
 }
+/* energia estimada pelo ciclo do Pêndulo (dia do ciclo; usa a duração média ou 28 dias) */
+const ENERGIA = { men: ['Baixa · menstruação', '#f6cdd6'], sub: ['Subindo · folicular', '#fde6c4'], alta: ['Alta · ovulação', '#ffd77e'], med: ['Média · lútea', '#fbe0d0'], tpm: ['Baixa · pré-menstrual', '#e9dbef'] };
+function energiaDia(rows, m, d) {
+  const r = rows[d] || {};
+  if (r.start || ['Leve', 'Moderado', 'Intenso'].includes(r.flow)) return 'men';
+  const s = m.a.filter(x => x <= d).at(-1); if (!s) return null;
+  const n = diffDays(d, s); if (n >= m.len * 3) return null;
+  const p = n % m.len, o = m.len - 14;
+  if (p < 5) return r.flow === 'Nenhum' && n < m.len ? 'sub' : 'men';
+  if (p >= o - 3 && p <= o + 1) return 'alta';
+  if (p < o - 3) return 'sub';
+  return p >= m.len - 5 ? 'tpm' : 'med';
+}
 function penduloCard(a, b) {
   if (!D.ciclos) return card('pendulo', errOf('ciclos') || empty('Carregando…'));
   const rows = Object.fromEntries(D.ciclos.map(r => [r.dia, r.registro || {}]));
@@ -2050,17 +2063,20 @@ function todoistCard(v, a, b, span = 's4') {
     const nod = T.filter(t => !t.due && tdProject('mes', a)?.id === t.project);
   } else if (v === 'mes') {
     const p = tdProject('mes', refIn(a, b)), first = pd(a).getDay(), lead = (first + 6) % 7, n = +b.slice(8), t0 = today();
+    const cRows = D.ciclos ? Object.fromEntries(D.ciclos.map(r => [r.dia, r.registro || {}])) : null, cM = cRows && pendModel(cRows), enUsed = new Set();
     const inMonth = T.filter(t => t.due?.date && t.due.date >= a && t.due.date <= b).sort(ord);
     const chip = t => { const info = /^\*\s/.test(t.content), txt = info ? t.content.replace(/^\*\s+/, '') : t.content; return `<a class="calchip${info ? ' info' : ''}${t.done ? ' done' : ''}" href="https://app.todoist.com/app/task/${encodeURIComponent(t.id)}" target="_blank" rel="noopener" title="${esc(txt)}" style="--p:${TD_PRI[t.priority] || TD_PRI[1]}">${esc(txt)}</a>`; };
     let cells = '';
     for (let i = 0; i < lead; i++) cells += '<div class="calcell out"></div>';
     for (let i = 1; i <= n; i++) {
       const d = a.slice(0, 8) + pad(i), l = inMonth.filter(t => t.due.date === d);
-      cells += `<div class="calcell${d === t0 ? ' today' : ''}${d < t0 ? ' past' : ''}"><span class="calnum">${i}</span>${l.slice(0, 3).map(chip).join('')}${l.length > 3 ? `<span class="calmore" title="${esc(l.slice(3).map(x => x.content.replace(/^\*\s+/, '')).join(' · '))}">+${l.length - 3}</span>` : ''}</div>`;
+      const en = cM && energiaDia(cRows, cM, d); if (en) enUsed.add(en);
+      cells += `<div class="calcell${d === t0 ? ' today' : ''}${d < t0 ? ' past' : ''}${en ? ' en' : ''}"${en ? ` style="--en:${ENERGIA[en][1]}" title="Energia: ${esc(ENERGIA[en][0])}"` : ''}><span class="calnum">${i}${en ? `<i class="enmark en-${en}"></i>` : ''}</span>${l.slice(0, 3).map(chip).join('')}${l.length > 3 ? `<span class="calmore" title="${esc(l.slice(3).map(x => x.content.replace(/^\*\s+/, '')).join(' · '))}">+${l.length - 3}</span>` : ''}</div>`;
     }
     while ((lead + n) % 7 && cells.split('calcell').length - 1 < Math.ceil((lead + n) / 7) * 7) cells += '<div class="calcell out"></div>';
     const undated = p ? T.filter(t => t.project === p.id && !t.due).sort(ord) : [];
-    h = `<div class="calgrid">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map(w => `<div class="calhead">${w}</div>`).join('')}${cells}</div>`
+    const enLeg = enUsed.size ? `<div class="enleg"><b>Energia do ciclo</b>${Object.keys(ENERGIA).filter(k => enUsed.has(k)).map(k => `<span><i style="background:${ENERGIA[k][1]}"></i>${esc(ENERGIA[k][0])}</span>`).join('')}<small>${cM.mean ? 'Estimativa pelo ciclo médio de ' + cM.mean + ' dias' : 'Estimativa com ciclo de 28 dias (ainda sem média no Pêndulo)'}</small></div>` : '';
+    h = `<div class="calgrid">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map(w => `<div class="calhead">${w}</div>`).join('')}${cells}</div>` + enLeg
       + (undated.length ? `<div class="agday" style="margin-top:14px">Sem data · ${esc(p.name)}</div><div class="tasks">${undated.map(t => tdRow(t, a, false)).join('')}</div>` : '')
       + (!p ? '<p class="muted" style="font-size:12.5px;margin-top:8px">Não encontrei o projeto deste mês em "Meu planejamento"; o calendário mostra as tarefas com data de todos os projetos do planejamento.</p>' : '');
   } else if (['trimestre', 'semestre', 'ano'].includes(v)) {
