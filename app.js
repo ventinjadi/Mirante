@@ -1779,7 +1779,7 @@ function viewLongo(v) {
 }
 function acervoAno() { return acervoCard(refIn(...rangeOf('ano', ref))); }
 function viewApps() {
-  return `<div class="grid"><section class="card s12"><h2 style="margin-bottom:14px">Meus apps</h2><div class="apps">${Object.entries(APPS).filter(([k]) => k !== 'agenda').sort((x, y) => x[1].n.localeCompare(y[1].n)).map(([, A]) => `<a href="${A.url}" target="_blank" rel="noopener"><img src="${esc(A.icon)}" alt="" loading="lazy">${esc(A.n)}</a>`).join('')}</div></section>
+  return `<div class="grid"><section class="card s12"><h2 style="margin-bottom:14px">Meus apps</h2><div class="apps">${Object.entries(APPS).filter(([k]) => k !== 'agenda').sort((x, y) => x[1].n.localeCompare(y[1].n)).map(([k, A]) => `<a href="${esc(A.url)}" target="_blank" rel="noopener"${EMB_SKIP.has(k) ? '' : ` data-pane="${k}"`}><img src="${esc(A.icon)}" alt="" loading="lazy">${esc(A.n)}</a>`).join('')}</div></section>
   <section class="card s12"><h2 style="margin-bottom:8px">Google Agenda</h2><p class="muted" style="margin-top:0">${CAL.state === 'ok' ? 'Conectada ✓' : CAL.state === 'disconnected' ? 'Ainda não conectada.' : CAL.err ? esc(CAL.err) : 'Verificando…'}</p><div class="setrow"><button class="primary" data-act="cal-connect">${CAL.state === 'ok' ? 'Reconectar' : 'Conectar'}</button>${CAL.state === 'ok' ? '<button data-act="cal-disconnect">Desconectar</button>' : ''}</div></section></div>`;
 }
 
@@ -2134,6 +2134,49 @@ document.addEventListener('submit', async e => {
   catch (er) { const x = f.querySelector('#tdErr'); if (x) x.textContent = er.message; btn.disabled = false; btn.textContent = 'Conectar'; }
 });
 
+/* ---------- apps abertos dentro do Mirante ---------- */
+/* Os apps moram no mesmo endereço (ventinjadi.github.io), então abrem num quadro à direita.
+   Para entrar com a mesma conta, o Mirante pede ao servidor um login novo e próprio para aquele app
+   (não reaproveita o login do Mirante, para um não derrubar o outro ao renovar a sessão). */
+const EMB_SKIP = new Set(['agenda', 'pinterest']);
+const PANE = { k: null, seq: 0 };
+let SIDE_ALL = false; try { SIDE_ALL = localStorage.getItem('mirante-side-all') === '1'; } catch { }
+const embApps = () => Object.entries(APPS).filter(([k]) => !EMB_SKIP.has(k)).sort((x, y) => x[1].n.localeCompare(y[1].n, 'pt-BR'));
+const embFlagsKey = () => 'mirante-embed-done:' + (user?.id || '');
+const embFlags = () => { try { return JSON.parse(localStorage.getItem(embFlagsKey()) || '{}') || {}; } catch { return {}; } };
+const embMark = k => { try { const f = embFlags(); f[k] = Date.now(); localStorage.setItem(embFlagsKey(), JSON.stringify(f)); } catch { } };
+async function embedHash() {
+  const { data } = await sb.auth.getSession(); const t = data?.session?.access_token;
+  if (!t) throw Error('Entre no Mirante primeiro.');
+  const r = await fetch(SB + '/functions/v1/mirante-embed', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: '{}' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.token_hash) throw Error(j.error || 'Não foi possível preparar o login.');
+  const tmp = window.MIRANTE_MOCK_EMBED || supabase.createClient(SB, KEY, { auth: { storageKey: 'mirante-embed-tmp', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  const { data: v, error } = await tmp.auth.verifyOtp({ token_hash: j.token_hash, type: 'magiclink' });
+  const s = v?.session; if (error || !s) throw Error(error?.message || 'Não foi possível preparar o login.');
+  return '#' + new URLSearchParams({ access_token: s.access_token, refresh_token: s.refresh_token, expires_in: String(s.expires_in || 3600), expires_at: String(s.expires_at || ''), token_type: 'bearer', type: 'magiclink' });
+}
+async function openPane(k, relogin) {
+  const A = APPS[k]; if (!A) return;
+  if (EMB_SKIP.has(k)) { open(A.url, '_blank', 'noopener'); return; }
+  const seq = ++PANE.seq; PANE.k = k;
+  $('app').classList.add('paning');
+  $('pane').innerHTML = `<div class="pane-hd"><img src="${esc(A.icon)}" alt=""><b>${esc(A.n)}</b><span class="pane-st" id="paneSt">${relogin || !embFlags()[k] ? 'Entrando com a sua conta…' : ''}</span><button data-act="pane-reload" title="Recarregar o ${esc(A.n)}" aria-label="Recarregar">↻</button><button data-act="pane-login" title="Entrar no ${esc(A.n)} com a conta do Mirante">Usar meu login</button><a class="btn-lk" href="${esc(A.url)}" target="_blank" rel="noopener" title="Abrir em outra aba">Nova aba ↗</a><button class="primary" data-act="pane-close" aria-label="Fechar e voltar ao painel">✕ Fechar</button></div><iframe id="paneFrame" title="${esc(A.n)}" allow="camera; microphone; geolocation; clipboard-read; clipboard-write; fullscreen"></iframe>`;
+  render();
+  let hash = '';
+  if (relogin || !embFlags()[k]) {
+    try { hash = await embedHash(); embMark(k); }
+    catch (e) { const st = $('paneSt'); if (st && PANE.seq === seq) st.textContent = 'Não consegui entrar automaticamente: ' + e.message; }
+  }
+  if (PANE.seq !== seq) return;
+  const st = $('paneSt'); if (st && hash) st.textContent = '';
+  const f = $('paneFrame'); f.src = A.url + hash;
+}
+function closePane() {
+  if (!PANE.k) return; PANE.k = null; PANE.seq++;
+  $('pane').innerHTML = ''; $('app').classList.remove('paning');
+}
+
 /* ---------- render ---------- */
 function greet() {
   const h = new Date().getHours(), n = (D.astral?.profile?.name || user?.user_metadata?.full_name || '').split(' ')[0];
@@ -2141,10 +2184,11 @@ function greet() {
 }
 function render() {
   if (!user) return;
-  const navHtml = VIEWS.map(([k, t, p]) => `<button data-view="${k}" class="${view === k ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>${t}</button>`).join('');
-  $('nav').innerHTML = navHtml;
-  $('mtabs').innerHTML = VIEWS.map(([k, t]) => `<button data-view="${k}" class="${view === k ? 'on' : ''}">${t.replace('Trimestral', 'Trim.').replace('Semestral', 'Sem.')}</button>`).join('') + `<button data-view="apps" class="${view === 'apps' ? 'on' : ''}">Apps</button>`;
-  document.querySelectorAll('aside .foot [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  const navHtml = VIEWS.map(([k, t, p]) => `<button data-view="${k}" class="${view === k && !PANE.k ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>${t}</button>`).join('');
+  const embA = embApps();
+  $('nav').innerHTML = navHtml + `<button class="allbtn${SIDE_ALL ? ' open' : ''}" data-act="side-all" aria-expanded="${SIDE_ALL}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Ver todos<span class="chev">›</span></button>` + (SIDE_ALL ? `<div class="sideapps">${embA.map(([k, A]) => `<a href="${esc(A.url)}" target="_blank" rel="noopener" data-pane="${k}" class="${PANE.k === k ? 'on' : ''}"><img src="${esc(A.icon)}" alt="" loading="lazy">${esc(A.n)}</a>`).join('')}</div>` : '');
+  $('mtabs').innerHTML = VIEWS.map(([k, t]) => `<button data-view="${k}" class="${view === k ? 'on' : ''}">${t.replace('Trimestral', 'Trim.').replace('Semestral', 'Sem.')}</button>`).join('') + `<button data-view="apps" class="${view === 'apps' || PANE.k ? 'on' : ''}">Apps</button>`;
+  document.querySelectorAll('aside .foot [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view && !PANE.k));
   $('greet').textContent = greet();
   const T = { dia: 'Seu dia', semana: 'Sua semana', mes: 'Seu mês', trimestre: 'Seu trimestre', semestre: 'Seu semestre', ano: 'Seu ano', apps: 'Meus apps' };
   $('title').textContent = T[view];
@@ -2159,9 +2203,15 @@ function render() {
 
 /* ---------- eventos ---------- */
 document.addEventListener('click', async e => {
-  const v = e.target.closest('[data-view]'); if (v) { view = v.dataset.view; try { localStorage.setItem('mirante-view', view); } catch { } render(); scrollTo(0, 0); return; }
+  const pn = e.target.closest('[data-pane]');
+  if (pn && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); openPane(pn.dataset.pane); return; }
+  const v = e.target.closest('[data-view]'); if (v) { closePane(); view = v.dataset.view; try { localStorage.setItem('mirante-view', view); } catch { } render(); scrollTo(0, 0); return; }
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
+  if (act === 'side-all') { SIDE_ALL = !SIDE_ALL; try { localStorage.setItem('mirante-side-all', SIDE_ALL ? '1' : ''); } catch { } render(); return; }
+  if (act === 'pane-close') { closePane(); render(); return; }
+  if (act === 'pane-reload') { const f = $('paneFrame'); try { f.contentWindow.location.reload(); } catch { f.src = f.src; } return; }
+  if (act === 'pane-login' && PANE.k) { openPane(PANE.k, true); return; }
   if (act === 'cal-connect') connectCal();
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();

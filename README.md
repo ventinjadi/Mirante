@@ -17,6 +17,10 @@ Painel que reúne os meus apps num lugar só, com visão **diária, semanal, men
 | Semestral | Google Agenda, Pião |
 | Anual | Google Agenda, Pião, Maratona, Postal, Acervo |
 
+## Ver todos os apps
+
+Na barra lateral, **Ver todos** (logo abaixo de Anual) lista todos os apps. Ao tocar em um, ele abre do lado direito, dentro do próprio Mirante, já com a mesma conta: na primeira vez em cada aparelho, a Edge Function `mirante-embed` gera um login próprio para aquele app (sem compartilhar a sessão do Mirante). Se algum app pedir login, use o botão **Usar meu login**. No celular, o mesmo acontece pela aba **Apps**.
+
 ## Google Agenda
 
 A agenda é lida pela Edge Function `mirante-google` (somente leitura, escopo `calendar.readonly`). O token de acesso fica criptografado no servidor, nunca no navegador.
