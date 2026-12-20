@@ -1259,6 +1259,22 @@ function pendWheel(rows, month, sel) {
 }
 /* energia estimada pelo ciclo do Pêndulo (dia do ciclo; usa a duração média ou 28 dias) */
 const ENERGIA = { men: ['Baixa · menstruação', '#f6cdd6'], sub: ['Subindo · folicular', '#fde6c4'], alta: ['Alta · ovulação', '#ffd77e'], med: ['Média · lútea', '#fbe0d0'], tpm: ['Baixa · pré-menstrual', '#e9dbef'] };
+// o que cada fase costuma trazer (tendência média; cada corpo é um)
+const ENERGIA_INFO = {
+  men: { en: 'Baixa. Os hormônios estão no ponto mais baixo e o corpo gasta com o sangramento; pede ritmo mais lento.', car: 'Média. Vontade de colo, conforto e ficar mais quietinha.', cho: 'Média, caindo. A tensão da TPM costuma aliviar nos primeiros dias.', fogo: 'Baixo para a maioria, mas há quem sinta mais vontade no fim da menstruação.', dica: 'Bom para descansar, organizar e planejar.' },
+  sub: { en: 'Subindo dia a dia, junto com o estrogênio. Mais disposição, foco e vontade de começar coisas.', car: 'Baixa. Mais independência e bom humor.', cho: 'Baixa. Emoções mais estáveis e leves.', fogo: 'Crescendo.', dica: 'Bom para tarefas novas, estudo pesado e treinos mais fortes.' },
+  alta: { en: 'No pico. Estrogênio e testosterona no alto: mais confiança, energia e vontade de estar com gente.', car: 'Baixa. Mais segura de si e sociável.', cho: 'Baixa.', fogo: 'No máximo do ciclo.', dica: 'Bom para conversas difíceis, apresentações, encontros e eventos.' },
+  med: { en: 'Média. A progesterona sobe e traz mais calma, mais sono e mais fome.', car: 'Começa a aparecer. Mais vontade de casa e de companhia próxima.', cho: 'Média. Mais sensível do que na primeira metade.', fogo: 'Médio, diminuindo.', dica: 'Bom para terminar o que começou e tarefas de rotina.' },
+  tpm: { en: 'Baixa. Estrogênio e progesterona caem de uma vez; cansaço, inchaço e irritação são comuns.', car: 'Alta. Pede mais atenção, carinho e paciência (inclusive de você mesma).', cho: 'Alta. Choro fácil e tudo pesa mais.', fogo: 'Varia: algumas sentem queda, outras um pico perto da menstruação.', dica: 'Bom para reduzir a agenda, evitar decisões grandes e se cuidar.' }
+};
+function energiaHelp() {
+  const dlg = $('dlg'), row = (i, t, v) => `<div class="eninfo-r"><span>${i}</span><div><small>${t}</small>${esc(v)}</div></div>`;
+  dlg.innerHTML = `<div class="dform eninfo"><h2>Energia do ciclo</h2><p class="muted" style="margin:2px 0 12px">O que cada fase costuma trazer. São tendências médias: cada corpo é um, e anticoncepcional hormonal muda esse padrão.</p>
+  ${Object.keys(ENERGIA).map(k => `<section style="--en:${ENERGIA[k][1]}"><h3><i></i>${esc(ENERGIA[k][0])}</h3>${row('⚡', 'Energia', ENERGIA_INFO[k].en)}${row('🫂', 'Carência', ENERGIA_INFO[k].car)}${row('💧', 'Choro', ENERGIA_INFO[k].cho)}${row('🔥', 'Fogo', ENERGIA_INFO[k].fogo)}<p class="eninfo-d">${esc(ENERGIA_INFO[k].dica)}</p></section>`).join('')}
+  <p class="muted" style="font-size:12px;margin:12px 0 0">Se a TPM for muito forte ou atrapalhar sua rotina, vale conversar com a ginecologista.</p>
+  <div class="setrow" style="justify-content:flex-end;margin-top:12px"><button class="primary" type="button" data-act="dlg-close">Fechar</button></div></div>`;
+  dlg.showModal();
+}
 function energiaDia(rows, m, d) {
   const r = rows[d] || {};
   if (r.start || ['Leve', 'Moderado', 'Intenso'].includes(r.flow)) return 'men';
@@ -2075,7 +2091,7 @@ function todoistCard(v, a, b, span = 's4') {
     }
     while ((lead + n) % 7 && cells.split('calcell').length - 1 < Math.ceil((lead + n) / 7) * 7) cells += '<div class="calcell out"></div>';
     const undated = p ? T.filter(t => t.project === p.id && !t.due).sort(ord) : [];
-    const enLeg = enUsed.size ? `<div class="enleg"><b>Energia do ciclo</b>${Object.keys(ENERGIA).filter(k => enUsed.has(k)).map(k => `<span><i style="background:${ENERGIA[k][1]}"></i>${esc(ENERGIA[k][0])}</span>`).join('')}<small>${cM.mean ? 'Estimativa pelo ciclo médio de ' + cM.mean + ' dias' : 'Estimativa com ciclo de 28 dias (ainda sem média no Pêndulo)'}</small></div>` : '';
+    const enLeg = enUsed.size ? `<div class="enleg"><b>Energia do ciclo</b><button type="button" class="enhelp" data-act="en-help">O que significa?</button>${Object.keys(ENERGIA).filter(k => enUsed.has(k)).map(k => `<span><i style="background:${ENERGIA[k][1]}"></i>${esc(ENERGIA[k][0])}</span>`).join('')}<small>${cM.mean ? 'Estimativa pelo ciclo médio de ' + cM.mean + ' dias' : 'Estimativa com ciclo de 28 dias (ainda sem média no Pêndulo)'}</small></div>` : '';
     h = `<div class="calgrid">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map(w => `<div class="calhead">${w}</div>`).join('')}${cells}</div>` + enLeg
       + (undated.length ? `<div class="agday" style="margin-top:14px">Sem data · ${esc(p.name)}</div><div class="tasks">${undated.map(t => tdRow(t, a, false)).join('')}</div>` : '')
       + (!p ? '<p class="muted" style="font-size:12.5px;margin-top:8px">Não encontrei o projeto deste mês em "Meu planejamento"; o calendário mostra as tarefas com data de todos os projetos do planejamento.</p>' : '');
@@ -2166,6 +2182,7 @@ document.addEventListener('click', async e => {
   if (act === 'spend') spendForm(a.dataset.cat);
   if (act === 'spend-undo') { const id = notice?.undoSpend; notice = null; undoSpend(id); }
   if (act === 'dlg-close') $('dlg').close();
+  if (act === 'en-help') energiaHelp();
   if (act === 'pin-cancel') { pinEdit = null; render(); }
   if (act === 'pin-reset' && pinEdit) { pinEdit.x = 50; pinEdit.y = 50; render(); }
   if (act === 'water') addWater(Number(a.dataset.ml) || 250);
