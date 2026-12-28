@@ -1817,15 +1817,30 @@ function pinForDay(d, pins, mem) {
   }
   return pins.find(x => x.key === memo[d]) || pins[0];
 }
-let pinEdit = null;
+/* enquadramento: computador e celular guardam posições separadas (no celular a foto fica inteira até ela ajustar) */
+let pinEdit = null, pinDrag = null, pinLate = false;
+const pinMob = matchMedia('(max-width:820px)');
+const pinSaved = key => { const p = D.mirante?.pinPos?.[key]; return pinMob.matches ? p?.m : (p && p.x != null ? p : null); };
+const pinCss = p => `object-position:${+p.x}% ${+p.y}%;transform-origin:${+p.x}% ${+p.y}%;transform:scale(${+p.z || 1})`;
+function pinStart(key) { const p = pinSaved(key) || { x: 50, y: 50 }; pinEdit = { key, x: +p.x, y: +p.y, z: +p.z || 1 }; render(); }
+pinMob.addEventListener('change', () => { pinEdit = null; pinDrag = null; render(); });
+// lê a versão mais nova antes de gravar, para um aparelho não apagar o ajuste feito no outro
+async function pinWrite(change) {
+  const q = await sb.from('mirante_state').select('data').eq('user_id', user.id).maybeSingle();
+  if (q.error) return q.error;
+  const cur = q.data?.data || {}, upd = change(cur);
+  const { error } = await sb.from('mirante_state').upsert({ user_id: user.id, data: { ...cur, ...upd }, updated_at: new Date().toISOString() });
+  if (!error) D.mirante = { ...(D.mirante || {}), ...cur, ...upd };
+  return error;
+}
 function pinCard(d, top) {
   const M = D.mirante || {}, pins = (M.pins || []).filter(p => safeUrl(p.img)).sort((a, b) => a.key.localeCompare(b.key));
   const board = M.pinsBoard || 'ventinjadi/frases', href = 'https://br.pinterest.com/' + board + '/';
   if (!pins.length) return card('pinterest', E.pins ? `<div class="err">${esc(E.pins)}</div>` : empty(pinsBusy || !D.mirante ? 'Buscando as imagens do Pinterest…' : 'Nenhuma imagem encontrada na pasta.'), { href });
   const p = pinForDay(d, pins, M.pinDay || {}), ed = pinEdit?.key === p.key ? pinEdit : null;
   if (M.pinDay?.[d] !== p.key && d <= today()) pinRemember(d, p.key);
-  const pos = ed || M.pinPos?.[p.key] || { x: 50, y: 50 };
-  return `<div class="card s4 pinfull${ed ? ' editing' : ''}" data-pin="${esc(p.key)}" data-href="${esc(safeUrl(p.link) || href)}" title="${ed ? '' : 'Toque para abrir · dois toques para ajustar a posição'}"><img src="${esc(p.img)}" alt="Frase do dia, da pasta Frases do Pinterest" loading="lazy" draggable="false" style="object-position:${+pos.x}% ${+pos.y}%"><span class="pinlabel">Frase do dia ${ed ? '· arraste a imagem' : '↗'}</span>${ed || pins.length < 2 ? '' : `<button class="pinswap" data-act="pin-swap" data-day="${d}" data-cur="${esc(p.key)}" title="Trocar a imagem de hoje"${pinSwapBusy ? ' disabled' : ''}>↻ Trocar</button>`}${ed ? `<div class="pinbar"><button data-act="pin-reset">Centralizar</button><button data-act="pin-cancel">Cancelar</button><button class="primary" data-act="pin-save">Salvar</button></div>` : ''}</div>`;
+  const saved = pinSaved(p.key), pos = ed || saved || { x: 50, y: 50 };
+  return `<div class="card s4 pinfull${ed ? ' editing' : ''}${ed || saved ? ' crop' : ''}" data-pin="${esc(p.key)}" data-href="${esc(safeUrl(p.link) || href)}" title="${ed ? '' : 'Toque para abrir no Pinterest'}"><img src="${esc(p.img)}" alt="Frase do dia, da pasta Frases do Pinterest" loading="lazy" draggable="false" style="${pinCss(pos)}"><span class="pinlabel">Frase do dia ${ed ? '· arraste a imagem' : '↗'}</span>${ed || pins.length < 2 ? '' : `<button class="pinswap" data-act="pin-swap" data-day="${d}" data-cur="${esc(p.key)}" title="Trocar a imagem de hoje"${pinSwapBusy ? ' disabled' : ''}>↻ Trocar</button>`}${ed ? '' : `<button class="pinadj" data-act="pin-edit" data-key="${esc(p.key)}">✥ Ajustar</button>`}${ed ? `<div class="pinbar"><label class="pinzoom">Zoom<input type="range" id="pinZoom" min="1" max="3" step="0.05" value="${ed.z}" aria-label="Zoom da imagem"></label><button data-act="pin-reset">${pinMob.matches ? 'Foto inteira' : 'Centralizar'}</button><button data-act="pin-cancel">Cancelar</button><button class="primary" data-act="pin-save">Salvar</button></div>` : ''}</div>`;
 }
 let pinSwapBusy = false, pickMemo = {}, pickMemoT = null;
 // guarda o que apareceu em cada dia/semana (imagem, frase, disco), para não mudar quando entram itens novos
@@ -1852,49 +1867,53 @@ async function swapPin(d, cur) {
   const pins = all.filter(p => !used.has(p.key)).length ? all.filter(p => !used.has(p.key)) : all;
   if (!pins.length || pinSwapBusy) return;
   const pick = pins[Math.floor(Math.random() * pins.length)], prev = D.mirante;
-  const days = Object.fromEntries(Object.entries({ ...(D.mirante?.pinDay || {}), [d]: pick.key }).filter(([k]) => k >= addDays(today(), -90)));
-  const data = { ...(D.mirante || {}), pinDay: days };
-  pinSwapBusy = true; D.mirante = data; render();
-  const { error } = await sb.from('mirante_state').upsert({ user_id: user.id, data, updated_at: new Date().toISOString() });
+  const days = cur => ({ pinDay: Object.fromEntries(Object.entries({ ...(cur.pinDay || {}), [d]: pick.key }).filter(([k]) => k >= addDays(today(), -90))) });
+  pinSwapBusy = true; D.mirante = { ...(prev || {}), ...days(prev || {}) }; render();
+  const error = await pinWrite(days);
   pinSwapBusy = false;
   if (error) { D.mirante = prev; flash({ ok: false, m: 'Não consegui trocar a imagem: ' + error.message }); return; }
   writeCache(); render();
 }
-async function savePinPos() {
+async function savePinPos(clear) {
   if (!pinEdit) return;
-  const data = { ...(D.mirante || {}), pinPos: { ...(D.mirante?.pinPos || {}), [pinEdit.key]: { x: Math.round(pinEdit.x * 10) / 10, y: Math.round(pinEdit.y * 10) / 10 } } };
-  const { error } = await sb.from('mirante_state').upsert({ user_id: user.id, data, updated_at: new Date().toISOString() });
+  const { key } = pinEdit, mob = pinMob.matches, n = v => Math.round(v * 100) / 100, v = { x: n(pinEdit.x), y: n(pinEdit.y), z: n(pinEdit.z) };
+  const error = await pinWrite(cur => {
+    const old = { ...(cur.pinPos?.[key] || {}) };
+    if (!mob) Object.assign(old, v); else if (clear) delete old.m; else old.m = v;
+    return { pinPos: { ...(cur.pinPos || {}), [key]: old } };
+  });
   if (error) return flash({ ok: false, m: 'Não consegui salvar a posição: ' + error.message });
-  D.mirante = data; pinEdit = null; writeCache(); flash({ ok: true, m: 'Posição da imagem salva.' });
+  pinEdit = null; writeCache(); flash({ ok: true, m: clear ? 'A foto voltou a aparecer inteira.' : 'Posição da imagem salva.' });
 }
-/* clique abre o pin; dois cliques ajustam a posição */
+/* clique abre o pin; o botão Ajustar (ou dois cliques) ajusta a posição */
 let pinClickTimer = null;
 document.addEventListener('click', e => {
   const c = e.target.closest('.pinfull'); if (!c || c.classList.contains('editing') || e.target.closest('button')) return;
   e.preventDefault(); clearTimeout(pinClickTimer);
-  pinClickTimer = setTimeout(() => window.open(c.dataset.href, '_blank', 'noopener'), 300);
+  pinClickTimer = setTimeout(() => window.open(c.dataset.href, '_blank', 'noopener'), 500);
 });
 document.addEventListener('dblclick', e => {
   const c = e.target.closest('.pinfull'); if (!c || c.classList.contains('editing') || e.target.closest('button')) return;
-  e.preventDefault(); clearTimeout(pinClickTimer);
-  const pos = D.mirante?.pinPos?.[c.dataset.pin] || { x: 50, y: 50 };
-  pinEdit = { key: c.dataset.pin, x: +pos.x, y: +pos.y }; render();
+  e.preventDefault(); clearTimeout(pinClickTimer); pinStart(c.dataset.pin);
 });
-let pinDrag = null;
+const pinPaint = () => { const img = document.querySelector('.pinfull.editing img'); if (img && pinEdit) img.style.cssText = pinCss(pinEdit); };
+document.addEventListener('input', e => { if (e.target.id === 'pinZoom' && pinEdit) { pinEdit.z = +e.target.value; pinPaint(); } });
 document.addEventListener('pointerdown', e => {
   const img = e.target.closest('.pinfull.editing img'); if (!img || !pinEdit) return;
   e.preventDefault(); img.setPointerCapture(e.pointerId);
-  const box = img.getBoundingClientRect(), nw = img.naturalWidth || 1, nh = img.naturalHeight || 1, k = Math.max(box.width / nw, box.height / nh);
-  pinDrag = { img, sx: e.clientX, sy: e.clientY, x0: pinEdit.x, y0: pinEdit.y, ox: nw * k - box.width, oy: nh * k - box.height };
+  const bw = img.offsetWidth, bh = img.offsetHeight, nw = img.naturalWidth || 1, nh = img.naturalHeight || 1, k = Math.max(bw / nw, bh / nh) * pinEdit.z;
+  pinDrag = { sx: e.clientX, sy: e.clientY, x0: pinEdit.x, y0: pinEdit.y, ox: nw * k - bw, oy: nh * k - bh };
 });
 document.addEventListener('pointermove', e => {
-  if (!pinDrag) return;
+  if (!pinDrag || !pinEdit) return;
   const d = pinDrag, clamp = v => Math.max(0, Math.min(100, v));
   if (d.ox > 1) pinEdit.x = clamp(d.x0 - (e.clientX - d.sx) / d.ox * 100);
   if (d.oy > 1) pinEdit.y = clamp(d.y0 - (e.clientY - d.sy) / d.oy * 100);
-  d.img.style.objectPosition = pinEdit.x + '% ' + pinEdit.y + '%';
+  pinPaint();
 });
-document.addEventListener('pointerup', () => { pinDrag = null; });
+// a tela não é redesenhada no meio do arraste; se algo mudou, redesenha ao soltar
+const pinDrop = () => { if (!pinDrag) return; pinDrag = null; if (pinLate) { pinLate = false; render(); } };
+document.addEventListener('pointerup', pinDrop); document.addEventListener('pointercancel', pinDrop);
 
 /* ---------- água: grava no Gota (mesmo formato do Gota) ---------- */
 let noticeTimer = null;
@@ -2184,6 +2203,7 @@ function greet() {
 }
 function render() {
   if (!user) return;
+  if (pinDrag) { pinLate = true; return; }
   const navHtml = VIEWS.map(([k, t, p]) => `<button data-view="${k}" class="${view === k && !PANE.k ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>${t}</button>`).join('');
   const embA = embApps();
   $('nav').innerHTML = navHtml + `<button class="allbtn${SIDE_ALL ? ' open' : ''}" data-act="side-all" aria-expanded="${SIDE_ALL}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Ver todos<span class="chev">›</span></button>` + (SIDE_ALL ? `<div class="sideapps">${embA.map(([k, A]) => `<a href="${esc(A.url)}" target="_blank" rel="noopener" data-pane="${k}" class="${PANE.k === k ? 'on' : ''}"><img src="${esc(A.icon)}" alt="" loading="lazy">${esc(A.n)}</a>`).join('')}</div>` : '');
@@ -2215,6 +2235,7 @@ document.addEventListener('click', async e => {
   if (act === 'cal-connect') connectCal();
   if (act === 'notice-close') { notice = null; render(); }
   if (act === 'pin-save') savePinPos();
+  if (act === 'pin-edit') pinStart(a.dataset.key);
   if (act === 'vit-swap') vitSwap(a.dataset.week, a.dataset.cur);
   if (act === 'quote-swap') quoteSwap(a.dataset.week, a.dataset.cur, a.dataset.field || 'quoteWeek');
   if (act === 'gar-cat') { GAR.cat = a.dataset.cat; GAR.more = false; render(); }
@@ -2234,7 +2255,7 @@ document.addEventListener('click', async e => {
   if (act === 'dlg-close') $('dlg').close();
   if (act === 'en-help') energiaHelp();
   if (act === 'pin-cancel') { pinEdit = null; render(); }
-  if (act === 'pin-reset' && pinEdit) { pinEdit.x = 50; pinEdit.y = 50; render(); }
+  if (act === 'pin-reset' && pinEdit) { if (pinMob.matches) savePinPos(true); else { pinEdit.x = 50; pinEdit.y = 50; pinEdit.z = 1; render(); } }
   if (act === 'water') addWater(Number(a.dataset.ml) || 250);
   if (act === 'water-undo') undoWater(notice?.undo);
   if (act === 'cal-retry') { const [x, y] = rangeOf(view === 'apps' ? 'dia' : view, ref); CAL.state = 'unknown'; loadCal(x, y, true); }

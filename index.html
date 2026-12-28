@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mirante-version" content="159">
+<meta name="mirante-version" content="160">
 <meta name="theme-color" content="#fff8f0">
 <title>Mirante · Meu painel</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -309,6 +309,11 @@ aside{overflow-y:auto}
 .pane-hd .btn-lk{border:1px solid var(--line);background:#fff;border-radius:12px;text-decoration:none}
 #paneFrame{flex:1;width:100%;border:1px solid var(--line);border-radius:var(--r);background:#fff;min-height:0}
 @media (max-width:820px){.paning main{padding:10px 8px calc(72px + env(safe-area-inset-bottom))}.paning #pane{height:calc(100vh - 84px - env(safe-area-inset-bottom));height:calc(100dvh - 84px - env(safe-area-inset-bottom))}.pane-hd b{font-size:17px}.pane-hd button[data-act="pane-login"]{display:none}}
+/* enquadramento da Frase do dia */
+.pinadj{position:absolute;right:12px;bottom:12px;background:#fffffff0;border:0;border-radius:99px;padding:7px 14px;font-size:13px;font-weight:600;color:var(--sage);box-shadow:0 2px 8px #0002}
+.pinfull .pinbar{left:10px;flex-wrap:wrap;justify-content:flex-end}
+.pinzoom{display:flex;align-items:center;gap:8px;flex:1 1 100%;background:#fffffff0;border-radius:99px;padding:6px 14px;font-size:13px;color:var(--ink);box-shadow:0 2px 8px #0002}.pinzoom input{flex:1;min-width:0;accent-color:var(--sage)}
+@media (max-width:820px){.pinfull.crop{aspect-ratio:4/5}.pinfull.crop img{position:absolute;height:100%}}
 </style>
 </head>
 <body>
@@ -346,6 +351,6 @@ aside{overflow-y:auto}
  <dialog id="dlg"></dialog>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=159"></script>
+<script src="app.js?v=160"></script>
 </body>
 </html>
