@@ -1,6 +1,8 @@
 'use strict';
 /* Mirante · painel que reúne os apps da Jadi. Só lê os dados dos outros apps (mesma conta Supabase, RLS por usuário). */
 const SB = 'https://xnqhbicvmjzqxzqnatqp.supabase.co', KEY = 'sb_publishable_mVvI7bFqNltSEXdX_qjPGw_zyK8v6Q4', GH = 'https://ventinjadi.github.io/';
+// a cópia dos dados ficava no localStorage (5 MB divididos por todos os apps) e enchia o espaço do login; agora fica no IndexedDB
+try { Object.keys(localStorage).filter(k => k.startsWith('mirante-cache-v1:')).forEach(k => localStorage.removeItem(k)); } catch { }
 const sb = window.MIRANTE_MOCK || supabase.createClient(SB, KEY, { auth: { storageKey: 'mirante-auth-v1', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -137,8 +139,17 @@ const LOAD = {
   curadoria: async () => { const r = await fetch(GH + 'Podio/curadoria.json', { cache: 'no-cache' }); if (!r.ok) throw Error('Pódio indisponível'); return r.json(); }
 };
 const cacheKey = () => 'mirante-cache-v1:' + user.id;
-function readCache() { try { const c = JSON.parse(localStorage.getItem(cacheKey()) || 'null'); if (c && c.D) { D = c.D; loadedAt = c.t; } } catch { } }
-function writeCache() { try { localStorage.setItem(cacheKey(), JSON.stringify({ t: loadedAt, D })); } catch { } }
+let cacheDb = null;
+function cacheOp(mode, fn) {
+  cacheDb = cacheDb || new Promise((ok, no) => { const r = indexedDB.open('mirante', 1); r.onupgradeneeded = () => r.result.createObjectStore('cache'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  return cacheDb.then(db => new Promise((ok, no) => { const t = db.transaction('cache', mode), q = fn(t.objectStore('cache')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }));
+}
+const within = (p, ms) => Promise.race([p, new Promise(ok => setTimeout(ok, ms))]);
+async function readCache() {
+  const key = cacheKey();
+  try { const c = JSON.parse(await within(cacheOp('readonly', s => s.get(key)), 1500) || 'null'); if (c && c.D && user && cacheKey() === key) { D = c.D; loadedAt = c.t; } } catch { }
+}
+function writeCache() { try { const key = cacheKey(), v = JSON.stringify({ t: loadedAt, D }); cacheOp('readwrite', s => s.put(v, key)).catch(() => { }); } catch { } }
 async function loadAll() {
   if (loading || !user) return; loading = true; status('Atualizando…');
   await Promise.all(Object.keys(LOAD).map(async k => { try { D[k] = await LOAD[k](); delete E[k]; } catch (e) { E[k] = e.message || 'erro'; } }));
@@ -2283,7 +2294,7 @@ $('prev').onclick = () => { ref = shiftRef(view, ref, -1); render(); };
 $('next').onclick = () => { ref = shiftRef(view, ref, 1); render(); };
 $('todayBtn').onclick = () => { ref = today(); render(); };
 $('reload').onclick = () => { GAR.cache = {}; CAL.cache = {}; ACV.t = 0; INBOX.cache = {}; TD.t = 0; loadAll(); tdLoad(true); };
-$('logout').onclick = async () => { await sb.auth.signOut(); try { localStorage.removeItem(cacheKey()); } catch { } location.reload(); };
+$('logout').onclick = async () => { const key = user && cacheKey(); await sb.auth.signOut(); try { if (key) await within(cacheOp('readwrite', s => s.delete(key)), 1500); } catch { } location.reload(); };
 /* resumo do Sequência: busca leve sempre que volta ao Mirante e a cada minuto */
 let seqBusy = false;
 async function refreshSeq() {
@@ -2302,13 +2313,14 @@ $('loginForm').onsubmit = async e => { e.preventDefault(); msg('Entrando…'); c
 $('signup').onclick = async () => { if (!$('loginForm').reportValidity()) return; msg('Criando conta…'); const { error } = await sb.auth.signUp({ email: $('email').value.trim(), password: $('pass').value, options: { emailRedirectTo: location.origin + location.pathname } }); msg(error ? error.message : 'Conta criada. Confira seu e-mail para confirmar.'); };
 $('google').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
 
-function start(session) {
+async function start(session) {
   const u = session?.user || null;
   if (!u) { user = null; $('app').classList.add('hidden'); $('login').classList.remove('hidden'); return; }
   if (user?.id === u.id) return;
   user = u; $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   try { const v = localStorage.getItem('mirante-view'); if (v && (VIEWS.some(x => x[0] === v) || v === 'apps')) view = v; } catch { }
-  readCache(); try { TD.data = JSON.parse(localStorage.getItem('mirante-td:' + u.id) || 'null'); } catch { } render(); loadAll();
+  await readCache(); if (user?.id !== u.id) return;
+  try { TD.data = JSON.parse(localStorage.getItem('mirante-td:' + u.id) || 'null'); } catch { } render(); loadAll();
   if (D.astral?.profile) loadAstral();
   calFn('status').then(j => { if (!j.connected) { CAL.state = 'disconnected'; render(); } }).catch(() => { });
 }
