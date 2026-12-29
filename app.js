@@ -270,14 +270,14 @@ function fichLabel(F, t) {
   const full = topic || subj;
   return { main: full.replace(/\s*\([^()]*\)\s*$/, '') || full, sub: topic ? subj : '', full, generic: true };
 }
-// Tarefas agrupadas por matéria (área principal), encolhidas; o que ela abrir continua aberto quando a tela redesenha.
-const FA_OPEN = new Set();
-document.addEventListener('toggle', e => { const k = e.target.dataset?.fa; if (k && e.target.isConnected) e.target.open ? FA_OPEN.add(k) : FA_OPEN.delete(k); }, true);
+// Tarefas agrupadas por matéria (área principal): abertas no dia, encolhidas nas demais visões; o que ela abrir ou encolher se mantém quando a tela redesenha.
+const FA_OPEN = new Map();
+document.addEventListener('toggle', e => { const k = e.target.dataset?.fa; if (k && e.target.isConnected) FA_OPEN.set(k, e.target.open); }, true);
 function fichAreas(F, tasks, scope, row) {
   const top = id => { let t = F.topics.find(x => x.id === id), n = 0; while (t && t.parent && n++ < 8) { const p = F.topics.find(x => x.id === t.parent); if (!p) break; t = p; } return t; };
   const groups = {}; tasks.forEach(t => { const r = top(t.topic), k = r?.id || '_'; (groups[k] ||= { k, t: r, list: [] }).list.push(t); });
   const areas = Object.values(groups).map(g => ({ ...g, n: g.list.length, ok: g.list.filter(t => t.done).length })).sort((x, y) => (x.ok / x.n) - (y.ok / y.n) || y.n - x.n);
-  const html = areas.map(g => { const key = scope + '|' + g.k, c = esc(g.t?.color || '#8c716a'); return `<details class="fa" data-fa="${esc(key)}"${FA_OPEN.has(key) ? ' open' : ''}><summary><span class="fa-dot" style="background:${c}"></span><b>${esc(g.t?.name || 'Sem área')}</b><span class="fa-n">${g.ok}/${g.n}${g.ok === g.n ? ' ✓' : ''}</span><i class="fa-bar"><u style="width:${pct(g.ok, g.n)}%;background:${c}"></u></i></summary><div class="tasks">${[...g.list].sort((x, y) => (x.done - y.done) || String(x.day || x.due || '9').localeCompare(String(y.day || y.due || '9'))).map(row).join('')}</div></details>`; }).join('');
+  const html = areas.map(g => { const key = scope + '|' + g.k, c = esc(g.t?.color || '#8c716a'); return `<details class="fa" data-fa="${esc(key)}"${FA_OPEN.get(key) ?? scope === 'dia' ? ' open' : ''}><summary><span class="fa-dot" style="background:${c}"></span><b>${esc(g.t?.name || 'Sem área')}</b><span class="fa-n">${g.ok}/${g.n}${g.ok === g.n ? ' ✓' : ''}</span><i class="fa-bar"><u style="width:${pct(g.ok, g.n)}%;background:${c}"></u></i></summary><div class="tasks">${[...g.list].sort((x, y) => (x.done - y.done) || String(x.day || x.due || '9').localeCompare(String(y.day || y.due || '9'))).map(row).join('')}</div></details>`; }).join('');
   return { n: areas.length, html };
 }
 const PER = { week: 'semana', month: 'mês', year: 'ano' };
