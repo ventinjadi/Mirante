@@ -270,6 +270,16 @@ function fichLabel(F, t) {
   const full = topic || subj;
   return { main: full.replace(/\s*\([^()]*\)\s*$/, '') || full, sub: topic ? subj : '', full, generic: true };
 }
+// Tarefas agrupadas por matéria (área principal), encolhidas; o que ela abrir continua aberto quando a tela redesenha.
+const FA_OPEN = new Set();
+document.addEventListener('toggle', e => { const k = e.target.dataset?.fa; if (k && e.target.isConnected) e.target.open ? FA_OPEN.add(k) : FA_OPEN.delete(k); }, true);
+function fichAreas(F, tasks, scope, row) {
+  const top = id => { let t = F.topics.find(x => x.id === id), n = 0; while (t && t.parent && n++ < 8) { const p = F.topics.find(x => x.id === t.parent); if (!p) break; t = p; } return t; };
+  const groups = {}; tasks.forEach(t => { const r = top(t.topic), k = r?.id || '_'; (groups[k] ||= { k, t: r, list: [] }).list.push(t); });
+  const areas = Object.values(groups).map(g => ({ ...g, n: g.list.length, ok: g.list.filter(t => t.done).length })).sort((x, y) => (x.ok / x.n) - (y.ok / y.n) || y.n - x.n);
+  const html = areas.map(g => { const key = scope + '|' + g.k, c = esc(g.t?.color || '#8c716a'); return `<details class="fa" data-fa="${esc(key)}"${FA_OPEN.has(key) ? ' open' : ''}><summary><span class="fa-dot" style="background:${c}"></span><b>${esc(g.t?.name || 'Sem área')}</b><span class="fa-n">${g.ok}/${g.n}${g.ok === g.n ? ' ✓' : ''}</span><i class="fa-bar"><u style="width:${pct(g.ok, g.n)}%;background:${c}"></u></i></summary><div class="tasks">${[...g.list].sort((x, y) => (x.done - y.done) || String(x.day || x.due || '9').localeCompare(String(y.day || y.due || '9'))).map(row).join('')}</div></details>`; }).join('');
+  return { n: areas.length, html };
+}
 const PER = { week: 'semana', month: 'mês', year: 'ano' };
 /* Degrau (mesma lógica dos hábitos automáticos) */
 function degrauExt() {
@@ -722,12 +732,10 @@ function fichCard(d, span = 's4', range = null) {
   const wk = all.filter(t => (range ? t.week && t.week >= addDays(w0, -6) && t.week <= w1 && addDays(t.week, 6) >= w0 && !t.day && !t.due : t.week === w0) || inWk(t.day) || inWk(t.due));
   const late = all.filter(t => !t.done && !wk.includes(t) && t.due && t.due < w0);
   const done = wk.filter(t => t.done).length;
-  const groups = {}; wk.forEach(t => { const r = top(t.topic), k = r?.id || '_'; (groups[k] ||= { t: r, list: [] }).list.push(t); });
   const when = t => t.day ? brDay(t.day) : t.due ? 'até ' + br(t.due) : 'na semana';
   const row = t => { const L = fichLabel(F, t), extra = L.generic ? L.sub : t.topic && top(t.topic)?.id !== t.topic ? F.name(t.topic) : ''; return `<label class="task${t.done ? ' done' : ''}"><input type="checkbox" data-act="task" data-id="${esc(t.id)}"${t.done ? ' checked' : ''}${taskBusy ? ' disabled' : ''}><span class="t"><b title="${esc(L.full)}">${esc(L.main)}</b><small>${esc(when(t))}${extra ? ' · ' + esc(extra) : ''}</small></span>${t.est ? `<span class="est">⏱ ${hm(t.est)}</span>` : ''}</label>`; };
-  const areas = Object.values(groups).map(g => ({ ...g, n: g.list.length, ok: g.list.filter(t => t.done).length })).sort((x, y) => (x.ok / x.n) - (y.ok / y.n) || y.n - x.n);
-  const areaH = areas.map(g => `<details class="fa"${g.ok < g.n ? ' open' : ''}><summary><span class="fa-dot" style="background:${esc(g.t?.color || '#8c716a')}"></span><b>${esc(g.t?.name || 'Sem área')}</b><span class="fa-n">${g.ok}/${g.n}${g.ok === g.n ? ' ✓' : ''}</span><i class="fa-bar"><u style="width:${pct(g.ok, g.n)}%;background:${esc(g.t?.color || '#8c716a')}"></u></i></summary><div class="tasks">${g.list.sort((x, y) => (x.done - y.done) || String(x.day || x.due || '9').localeCompare(String(y.day || y.due || '9'))).map(row).join('')}</div></details>`).join('');
-  const body = wk.length ? `<div class="mhead"><b>${done} de ${wk.length}</b> tarefas concluídas · ${areas.length} área(s)${bar(pct(done, wk.length))}</div>${areaH}` : empty('Nenhuma tarefa planejada para esta semana.');
+  const A = fichAreas(F, wk, range ? 'mes' : 'semana', row);
+  const body = wk.length ? `<div class="mhead"><b>${done} de ${wk.length}</b> tarefas concluídas · ${A.n} área(s)${bar(pct(done, wk.length))}</div>${A.html}` : empty('Nenhuma tarefa planejada para esta semana.');
   const lateH = late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.slice(0, 5).map(row).join('')}</div>` : '';
   return card('fichario', body + lateH, { span, title: T });
 }
@@ -828,14 +836,13 @@ function fichTasksCard(d, span = 's6') {
   const F = fich(), col = id => F.topics.find(t => t.id === id)?.color || '#8c716a';
   const tasks = (F.F.tasks || []).filter(t => t.day === d || (t.due === d && !t.day));
   const late = (F.F.tasks || []).filter(t => !t.done && !tasks.includes(t) && ((t.due && t.due < d) || (t.day && t.day < d && t.week === monday(d))));
-  const ord = [...tasks].sort((a, b) => (a.done - b.done) || String(fichLabel(F, a).main).localeCompare(String(fichLabel(F, b).main)));
   const done = tasks.filter(t => t.done), est = sum(tasks.map(t => t.est || 0)), estLeft = sum(tasks.filter(t => !t.done).map(t => t.est || 0)), studied = F.minutes(null, d, d);
   const row = t => {
     const L = fichLabel(F, t), small = [L.sub, t.due && t.due !== d ? 'prazo ' + br(t.due) : t.due === d ? 'prazo hoje' : ''].filter(Boolean).join(' · ');
     return `<label class="task${t.done ? ' done' : ''}"><input type="checkbox" data-act="task" data-id="${esc(t.id)}"${t.done ? ' checked' : ''}${taskBusy ? ' disabled' : ''}><span class="t"><b title="${esc(L.full)}"><span style="color:${esc(col(t.topic))}">●</span> ${esc(L.main)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span><span class="est">${t.est ? '⏱ ' + hm(t.est) : '<span class="muted">sem tempo</span>'}</span></label>`;
   };
   const head = tasks.length ? `<div class="kv kv3" style="margin-top:0"><div><small>Previsto</small><b>${est ? hm(est) : '—'}</b></div><div><small>Falta</small><b>${est ? hm(estLeft) : '—'}</b></div><div><small>Estudado</small><b>${hm(studied)}</b></div></div><div class="thinbar" title="${done.length} de ${tasks.length} concluídas"><i style="width:${pct(done.length, tasks.length)}%"></i></div>` : '';
-  const body = tasks.length ? `<div class="tasks">${ord.map(row).join('')}</div>` : empty(d === today() ? 'Nenhuma tarefa planejada para hoje.' : 'Nenhuma tarefa planejada neste dia.');
+  const body = tasks.length ? fichAreas(F, tasks, 'dia', row).html : empty(d === today() ? 'Nenhuma tarefa planejada para hoje.' : 'Nenhuma tarefa planejada neste dia.');
   const lateH = late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.slice(0, 4).map(row).join('')}</div>` : '';
   return card('fichario', head + body + lateH + (tasks.some(t => !t.est) ? `<p class="muted" style="font-size:12px;margin:8px 0 0">O tempo previsto de cada tarefa se define no Fichário, ao editar a tarefa.</p>` : ''), { span, title: 'Fichário · tarefas do dia' });
 }
