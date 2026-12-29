@@ -262,6 +262,14 @@ function fich() {
   const goals = r => topics.filter(t => !t.archived && t.goal > 0).map(t => { const per = t.goalPer || 'week', [a, b] = perRange(per, r), g = t.goal * 60, m = minutes(desc(t.id), a, b); return { t, per, g, m, p: g ? Math.min(1, m / g) : 0 }; });
   return { F, topics, sessions, minutes, goals, name: id => topics.find(t => t.id === id)?.name || '' };
 }
+// Título genérico ("Estudar") não diz nada: o que aparece é o tema; o assunto entra como detalhe.
+function fichLabel(F, t) {
+  const topic = F.name(t.topic), subj = (F.F.subjects || []).find(x => x.id === t.subject)?.title || '';
+  const generic = /^es?tudar(\s+com\s+(o\s+)?claude)?[.!]?$/i.test(String(t.title || '').trim());
+  if (!generic || !(topic || subj)) return { main: t.title, sub: [topic, subj].filter(Boolean).join(' · '), full: t.title, generic: false };
+  const full = topic || subj;
+  return { main: full.replace(/\s*\([^()]*\)\s*$/, '') || full, sub: topic ? subj : '', full, generic: true };
+}
 const PER = { week: 'semana', month: 'mês', year: 'ano' };
 /* Degrau (mesma lógica dos hábitos automáticos) */
 function degrauExt() {
@@ -716,7 +724,7 @@ function fichCard(d, span = 's4', range = null) {
   const done = wk.filter(t => t.done).length;
   const groups = {}; wk.forEach(t => { const r = top(t.topic), k = r?.id || '_'; (groups[k] ||= { t: r, list: [] }).list.push(t); });
   const when = t => t.day ? brDay(t.day) : t.due ? 'até ' + br(t.due) : 'na semana';
-  const row = t => `<label class="task${t.done ? ' done' : ''}"><input type="checkbox" data-act="task" data-id="${esc(t.id)}"${t.done ? ' checked' : ''}${taskBusy ? ' disabled' : ''}><span class="t"><b>${esc(t.title)}</b><small>${esc(when(t))}${t.topic && top(t.topic)?.id !== t.topic ? ' · ' + esc(F.name(t.topic)) : ''}</small></span>${t.est ? `<span class="est">⏱ ${hm(t.est)}</span>` : ''}</label>`;
+  const row = t => { const L = fichLabel(F, t), extra = L.generic ? L.sub : t.topic && top(t.topic)?.id !== t.topic ? F.name(t.topic) : ''; return `<label class="task${t.done ? ' done' : ''}"><input type="checkbox" data-act="task" data-id="${esc(t.id)}"${t.done ? ' checked' : ''}${taskBusy ? ' disabled' : ''}><span class="t"><b title="${esc(L.full)}">${esc(L.main)}</b><small>${esc(when(t))}${extra ? ' · ' + esc(extra) : ''}</small></span>${t.est ? `<span class="est">⏱ ${hm(t.est)}</span>` : ''}</label>`; };
   const areas = Object.values(groups).map(g => ({ ...g, n: g.list.length, ok: g.list.filter(t => t.done).length })).sort((x, y) => (x.ok / x.n) - (y.ok / y.n) || y.n - x.n);
   const areaH = areas.map(g => `<details class="fa"${g.ok < g.n ? ' open' : ''}><summary><span class="fa-dot" style="background:${esc(g.t?.color || '#8c716a')}"></span><b>${esc(g.t?.name || 'Sem área')}</b><span class="fa-n">${g.ok}/${g.n}${g.ok === g.n ? ' ✓' : ''}</span><i class="fa-bar"><u style="width:${pct(g.ok, g.n)}%;background:${esc(g.t?.color || '#8c716a')}"></u></i></summary><div class="tasks">${g.list.sort((x, y) => (x.done - y.done) || String(x.day || x.due || '9').localeCompare(String(y.day || y.due || '9'))).map(row).join('')}</div></details>`).join('');
   const body = wk.length ? `<div class="mhead"><b>${done} de ${wk.length}</b> tarefas concluídas · ${areas.length} área(s)${bar(pct(done, wk.length))}</div>${areaH}` : empty('Nenhuma tarefa planejada para esta semana.');
@@ -817,12 +825,15 @@ async function toggleTask(id, done) {
 }
 function fichTasksCard(d, span = 's6') {
   if (!D.fichario) return card('fichario', errOf('fichario') || empty('Carregando…'), { span, title: 'Fichário · tarefas do dia' });
-  const F = fich(), subj = id => (F.F.subjects || []).find(x => x.id === id)?.title || '', col = id => F.topics.find(t => t.id === id)?.color || '#8c716a';
+  const F = fich(), col = id => F.topics.find(t => t.id === id)?.color || '#8c716a';
   const tasks = (F.F.tasks || []).filter(t => t.day === d || (t.due === d && !t.day));
   const late = (F.F.tasks || []).filter(t => !t.done && !tasks.includes(t) && ((t.due && t.due < d) || (t.day && t.day < d && t.week === monday(d))));
-  const ord = [...tasks].sort((a, b) => (a.done - b.done) || String(a.title).localeCompare(String(b.title)));
+  const ord = [...tasks].sort((a, b) => (a.done - b.done) || String(fichLabel(F, a).main).localeCompare(String(fichLabel(F, b).main)));
   const done = tasks.filter(t => t.done), est = sum(tasks.map(t => t.est || 0)), estLeft = sum(tasks.filter(t => !t.done).map(t => t.est || 0)), studied = F.minutes(null, d, d);
-  const row = t => `<label class="task${t.done ? ' done' : ''}"><input type="checkbox" data-act="task" data-id="${esc(t.id)}"${t.done ? ' checked' : ''}${taskBusy ? ' disabled' : ''}><span class="t"><b>${esc(t.title)}</b><small><span style="color:${esc(col(t.topic))}">●</span> ${esc(F.name(t.topic))}${t.subject && subj(t.subject) ? ' · ' + esc(subj(t.subject)) : ''}${t.due && t.due !== d ? ' · prazo ' + br(t.due) : t.due === d ? ' · prazo hoje' : ''}</small></span><span class="est">${t.est ? '⏱ ' + hm(t.est) : '<span class="muted">sem tempo</span>'}</span></label>`;
+  const row = t => {
+    const L = fichLabel(F, t), small = [L.sub, t.due && t.due !== d ? 'prazo ' + br(t.due) : t.due === d ? 'prazo hoje' : ''].filter(Boolean).join(' · ');
+    return `<label class="task${t.done ? ' done' : ''}"><input type="checkbox" data-act="task" data-id="${esc(t.id)}"${t.done ? ' checked' : ''}${taskBusy ? ' disabled' : ''}><span class="t"><b title="${esc(L.full)}"><span style="color:${esc(col(t.topic))}">●</span> ${esc(L.main)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span><span class="est">${t.est ? '⏱ ' + hm(t.est) : '<span class="muted">sem tempo</span>'}</span></label>`;
+  };
   const head = tasks.length ? `<div class="kv kv3" style="margin-top:0"><div><small>Previsto</small><b>${est ? hm(est) : '—'}</b></div><div><small>Falta</small><b>${est ? hm(estLeft) : '—'}</b></div><div><small>Estudado</small><b>${hm(studied)}</b></div></div><div class="thinbar" title="${done.length} de ${tasks.length} concluídas"><i style="width:${pct(done.length, tasks.length)}%"></i></div>` : '';
   const body = tasks.length ? `<div class="tasks">${ord.map(row).join('')}</div>` : empty(d === today() ? 'Nenhuma tarefa planejada para hoje.' : 'Nenhuma tarefa planejada neste dia.');
   const lateH = late.length ? `<div class="agday" style="margin-top:12px">Atrasadas · ${late.length}</div><div class="tasks">${late.slice(0, 4).map(row).join('')}</div>` : '';
