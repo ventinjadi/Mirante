@@ -300,7 +300,7 @@ function degrauExt() {
   const R = D.ritmo || {};
   for (const w of [...(R.hevyHistory || []), ...(R.activities || [])]) { if (!w || w.deleted || !/muscula/i.test(String(w.type || ''))) continue; const d = /^\d{4}-\d{2}-\d{2}$/.test(w.date || '') ? w.date : (w.start ? ymd(new Date(w.start)) : null); if (d) ext['ritmo-musculacao'][d] = 1; }
   for (const e of rowsP(D.gota, 'entry')) { if (e.ml > 0 && e.date) ext['gota-agua'][e.date] = (ext['gota-agua'][e.date] || 0) + Math.round(Number(e.ml)); }
-  for (const { payload: e } of D.pausa || []) { if (!e || e.deleted || e.type !== 'sleep' || e.nap || !e.start || !e.end) continue; const m = sleepMin(e), d = String(e.end).slice(0, 10); if (m > 0 && m < 1440) ext['pausa-sono'][d] = (ext['pausa-sono'][d] || 0) + m; }
+  for (const { payload: e } of D.pausa || []) { if (!e || e.deleted || e.type !== 'sleep' || !e.start || !e.end) continue; const m = sleepMin(e), d = String(e.end).slice(0, 10); if (m > 0 && m < 1440) ext['pausa-sono'][d] = (ext['pausa-sono'][d] || 0) + m; }
   return ext;
 }
 function degrau(d) {
