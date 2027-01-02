@@ -227,8 +227,10 @@ function sleepMin(e) { let m = Math.round((new Date(e.end) - new Date(e.start)) 
 function pausaDay(d) {
   const all = (D.pausa || []).map(r => r.payload).filter(e => e && !e.deleted && e.start && e.end && String(e.end).slice(0, 10) === d && (e.type || 'sleep') === 'sleep');
   const night = all.filter(e => !e.nap), naps = all.filter(e => e.nap);
-  const min = sum(night.map(sleepMin)), last = night.sort((a, b) => b.end.localeCompare(a.end))[0];
-  return { min: night.length ? min : null, last, naps: naps.length, napMin: sum(naps.map(sleepMin)) };
+  // o total do dia soma todos os registros, inclusive cochilos; rostinho e marcações vêm do sono principal
+  const min = sum(all.map(sleepMin)), last = (night.length ? night : naps).sort((a, b) => b.end.localeCompare(a.end))[0];
+  const spans = all.sort((a, b) => a.start.localeCompare(b.start)).map(e => e.start.slice(11, 16) + '–' + e.end.slice(11, 16));
+  return { min: all.length ? min : null, last, spans, naps: naps.length, napMin: sum(naps.map(sleepMin)) };
 }
 /* Menu */
 function menuItems(d) { return (D.menu?.items || []).filter(x => x.day === d); }
@@ -411,8 +413,8 @@ const pausaIcon = t => `<span class="sym" title="${esc(t)}" aria-label="${esc(t)
 function sleepTile(P, goal) {
   const e = P.last, qi = e ? PAUSA_Q.indexOf(e.quality) : -1, tags = (e?.tags || []).filter(t => typeof t === 'string');
   const awake = e && Number(e.awake) > 0 ? Number(e.awake) : 0, lat = e && Number(e.latency) > 0 ? Number(e.latency) : 0;
-  const tip = [e?.quality ? 'Qualidade: ' + e.quality : '', ...tags, awake ? awake + ' min acordada' : '', lat ? lat + ' min para dormir' : '', P.naps ? P.naps + ' cochilo(s)' : '', e?.note ? '“' + e.note + '”' : ''].filter(Boolean).join(' · ');
-  return `<a class="tile t-lilac sleep" href="${esc(APPS.pausa.url)}" target="_blank" rel="noopener" title="${esc(tip)}">${qi >= 0 ? `<span class="face" title="${esc(e.quality)}">${pausaFace(qi)}</span>` : ''}<span class="ic"><img src="${esc(APPS.pausa.icon)}" alt=""></span><span class="v">${P.min == null ? '—' : hm(P.min)}</span><span class="l">de sono${e?.quality ? ' · ' + esc(e.quality.toLowerCase()) : ''}</span>${tags.length ? `<span class="syms">${tags.slice(0, 6).map(pausaIcon).join('')}${tags.length > 6 ? `<span class="sym more">+${tags.length - 6}</span>` : ''}</span>` : ''}${P.min == null ? '' : bar(pct(P.min, goal))}<span class="row"><span>${e ? esc(e.start.slice(11, 16) + '–' + e.end.slice(11, 16)) : 'sem registro'}</span><span>${P.min == null ? '' : Math.round(pct(P.min, goal)) + '%'}</span></span></a>`;
+  const tip = [e?.quality ? 'Qualidade: ' + e.quality : '', ...tags, awake ? awake + ' min acordada' : '', lat ? lat + ' min para dormir' : '', P.naps ? P.naps + ' cochilo(s): ' + hm(P.napMin) : '', e?.note ? '“' + e.note + '”' : ''].filter(Boolean).join(' · ');
+  return `<a class="tile t-lilac sleep" href="${esc(APPS.pausa.url)}" target="_blank" rel="noopener" title="${esc(tip)}">${qi >= 0 ? `<span class="face" title="${esc(e.quality)}">${pausaFace(qi)}</span>` : ''}<span class="ic"><img src="${esc(APPS.pausa.icon)}" alt=""></span><span class="v">${P.min == null ? '—' : hm(P.min)}</span><span class="l">de sono${e?.quality ? ' · ' + esc(e.quality.toLowerCase()) : ''}</span>${tags.length ? `<span class="syms">${tags.slice(0, 6).map(pausaIcon).join('')}${tags.length > 6 ? `<span class="sym more">+${tags.length - 6}</span>` : ''}</span>` : ''}${P.min == null ? '' : bar(pct(P.min, goal))}<span class="row"><span>${e ? P.spans.map(esc).join('<br>') : 'sem registro'}</span><span>${P.min == null ? '' : Math.round(pct(P.min, goal)) + '%'}</span></span></a>`;
 }
 
 let astralLib = null;
