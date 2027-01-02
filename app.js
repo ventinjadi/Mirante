@@ -1254,8 +1254,21 @@ function ringLongo(v) {
 }
 /* Pêndulo: mesma roda do app (fases por cor e ♥ nos dias com relação) */
 const PEND_COL = { 'Menstruação registrada': '#b94e68', 'Menstruação prevista': '#a87381', 'Fase folicular estimada': '#8299af', 'Janela fértil estimada': '#9db3c5', 'Ovulação estimada': '#e3c1a4', 'Fase lútea estimada': '#a4a0ae', 'Sem previsão': '#495563', 'Escape registrado': '#e0b7bd' };
+/* mesma regra do Pêndulo: início marcado ou, se a marcação foi esquecida, fluxo que volta 15+ dias depois do último início, sem fluxo nos 7 dias anteriores */
+function pendStarts(rows) {
+  const isFlow = r => !!r && ['Leve', 'Moderado', 'Intenso'].includes(r.flow), ds = Object.keys(rows).sort(), a = [];
+  const P = ds.map(d => rows[d].gravidez).filter(g => g && g.dum);
+  for (const d of ds) {
+    if (rows[d].start === true) { a.push(d); continue; }
+    const s = a.at(-1); if (!s || !isFlow(rows[d]) || diffDays(d, s) < 15) continue;
+    if (ds.some(x => { const n = diffDays(d, x); return (n > 0 && n <= 7 && isFlow(rows[x])) || (n < 0 && n >= -5 && rows[x].start === true); })) continue;
+    if (P.some(p => (d >= p.dum && (!p.fim || d <= p.fim)) || (p.fim && p.fim >= s && p.fim < d))) continue;
+    a.push(d);
+  }
+  return a;
+}
 function pendModel(rows) {
-  const a = Object.keys(rows).filter(d => rows[d].start === true).sort(), g = a.slice(1).map((x, i) => diffDays(x, a[i])), recent = g.slice(-6);
+  const a = pendStarts(rows), g = a.slice(1).map((x, i) => diffDays(x, a[i])), recent = g.slice(-6);
   const mean = recent.length ? Math.round(sum(recent) / recent.length) : null;
   const stable = recent.length >= 2 && recent.every(x => x >= 21 && x <= 35) && Math.max(...recent) - Math.min(...recent) <= 7;
   return { a, mean, len: mean || 28, stable };
@@ -1320,7 +1333,7 @@ function energiaDia(rows, m, d) {
 function penduloCard(a, b) {
   if (!D.ciclos) return card('pendulo', errOf('ciclos') || empty('Carregando…'));
   const rows = Object.fromEntries(D.ciclos.map(r => [r.dia, r.registro || {}]));
-  const starts = Object.keys(rows).filter(d => rows[d].start === true).sort();
+  const starts = pendStarts(rows);
   const g = starts.slice(1).map((s, i) => diffDays(s, starts[i])), recent = g.slice(-6), mean = recent.length ? Math.round(sum(recent) / recent.length) : null, len = mean || 28;
   const t = today(), last = starts.filter(s => s <= t).at(-1), next = starts.length ? addDays(starts.at(-1), len) : null, rem = next ? diffDays(next, t) : null;
   const inMonth = Object.keys(rows).filter(d => d >= a && d <= b), sy = {};
