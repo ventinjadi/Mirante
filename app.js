@@ -213,7 +213,7 @@ function ritmoDay(d) {
   const R = D.ritmo || {}, day = R.daily?.[d] || {};
   const acts = (R.activities || []).filter(x => x && !x.deleted && x.date === d);
   const hevy = (R.hevyHistory || []).filter(x => x && !x.deleted && x.date === d);
-  return { steps: num(day.steps), active: num(day.active), acts, hevy, minutes: sum(acts.map(x => x.minutes)) };
+  return { steps: num(day.steps), active: pulsoBalance(d).active ?? num(day.active), acts, hevy, minutes: sum(acts.map(x => x.minutes)) };
 }
 /* Gota */
 function gotaDay(d) {
@@ -241,6 +241,18 @@ function nutrition(d) {
   for (const k of ['kcal', 'protein', 'carbs', 'fat']) { let t = 0, known = 0, miss = 0; for (const i of actual) { const f = i.actual; if (!(Number(f.qty) > 0 && Number(f.base) > 0) || num(f.n?.[k]) === null) { miss++; continue; } t += Number(f.n[k]) * Number(f.qty) / Number(f.base); known++; } out[k] = known ? t : null; out[k + 'Missing'] = miss; }
   return out;
 }
+/* Gasto ativo a partir de 02/01/2027: passos do Ritmo + musculação do Ritmo. Não usa o total do Google, que deixa a musculação de fora, nem soma caminhadas, que já estão nos passos. */
+const GASTO_RITMO='2027-01-02';
+function gastoRitmo(R,d,peso){
+ const n=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v), day=R?.daily?.[d]||{}, kg=n(R?.weight)>0?n(R.weight):n(peso)>0?n(peso):null, steps=n(day.steps);
+ const walk=steps!==null&&kg?Math.round(steps*.00045*kg):n(day.active);
+ const goog=a=>String(a.id).startsWith('google:'), strong=a=>a.type==='Musculação'||a.type==='Outros'&&goog(a)&&(a.googleType==='WORKOUT'||/^treino$|muscula|força/i.test(a.googleName||''));
+ const all=(R?.activities||[]).filter(a=>a&&!a.deleted&&a.date===d&&strong(a)), own=all.filter(a=>!goog(a));
+ const list=all.filter(a=>!goog(a)||!own.some(o=>o.healthId===a.id||Date.parse(o.start)<Date.parse(a.end)&&Date.parse(o.end)>Date.parse(a.start)));
+ const kcal=a=>n(a.kcal)!==null&&(a.kcalManual||(a.kcalSource||a.source)!=='Samsung Health')?n(a.kcal):kg?Math.round(2.5*kg*(Number(a.minutes)||0)/60):0;
+ const strength=list.reduce((t,a)=>t+kcal(a),0);
+ return {walk,strength,workouts:list.length,active:walk===null?null:walk+strength};
+}
 /* Pulso: mesmo cálculo do balanço do Pulso */
 const pulsoKind = k => (D.pulso || []).filter(r => r.kind === k && r.data && !r.data.deleted);
 function pulsoBalance(d) {
@@ -249,7 +261,7 @@ function pulsoBalance(d) {
   const a = R ? (() => { const daily = R.daily?.[d] || {}, acts = (R.activities || []).filter(x => x.date === d), known = acts.filter(x => num(x.kcal) !== null); return { active: num(daily.active), workout: known.length ? sum(known.map(x => x.kcal)) : null }; })() : null;
   const c = pulsoKind('day').find(x => x.data.date === d)?.data || {};
   const tmb = num(b?.tmb), intake = num(n?.kcal);
-  let active = c.mode === 'manual' ? num(c.active) : a?.active ?? null;
+  let active = c.mode === 'manual' ? num(c.active) : d >= GASTO_RITMO && R ? gastoRitmo(R, d, b?.weight).active : a?.active ?? null;
   if (active === null && a?.workout != null && num(c.other) !== null) active = a.workout + Number(c.other);
   const extra = num(c.thermic), thermal = extra ?? (intake !== null ? Math.round(intake * .1) : null);
   const spend = tmb !== null && active !== null && thermal !== null ? tmb + active + thermal : null;
